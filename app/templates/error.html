@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}خطای {{ status_code }} — {{ settings.site_name }}{% endblock %}
+{% block content %}
+<div class="container mt-4 center" style="max-width:520px;padding:48px 20px;">
+  <div style="font-size:64px;font-weight:900;color:var(--accent);line-height:1;">{{ status_code }}</div>
+  <h1 style="margin:12px 0 8px;">{{ detail or 'صفحه مورد نظر یافت نشد' }}</h1>
+  <a href="/" class="btn btn-primary mt-2">بازگشت به صفحه اصلی</a>
+</div>
+{% endblock %}

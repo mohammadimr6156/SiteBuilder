@@ -1,0 +1,45 @@
+{% extends "admin/base.html" %}
+{% block heading %}دیدگاه‌ها و پیام‌های پشتیبانی{% endblock %}
+{% block content %}
+<div class="grid-2">
+  <div class="card card-pad">
+    <h2 style="margin:0 0 12px;font-size:17px;">دیدگاه‌های محصولات ({{ reviews | length }})</h2>
+    {% for r in reviews %}
+      <div style="padding:12px 0;border-bottom:1px solid var(--border);">
+        <div class="flex justify-between items-center text-sm">
+          <strong>{{ r.user.name }}</strong>
+          <span style="color:#f59e0b;">{{ '★' * r.rating }}</span>
+        </div>
+        <div class="text-xs muted">محصول: {{ r.product.title if r.product else '—' }} • {{ r.created_at | jalali }}</div>
+        <p class="text-sm text-2 mt-1">{{ r.comment }}</p>
+        <div class="flex gap-1">
+          <form method="post" action="/admin/reviews/{{ r.id }}/approve"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm {{ 'btn-outline' if r.is_approved else 'btn-success' }}">{{ 'لغو تایید' if r.is_approved else 'تایید و انتشار' }}</button></form>
+          <form method="post" action="/admin/reviews/{{ r.id }}/delete"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-danger-soft btn-sm">حذف</button></form>
+        </div>
+      </div>
+    {% else %}
+      <p class="muted text-sm center">دیدگاهی ثبت نشده است.</p>
+    {% endfor %}
+  </div>
+
+  <div class="card card-pad">
+    <h2 style="margin:0 0 12px;font-size:17px;">پیام‌های پشتیبانی ({{ messages | length }})</h2>
+    {% for m in messages %}
+      <div style="padding:12px 0;border-bottom:1px solid var(--border);">
+        <div class="flex justify-between items-center text-sm">
+          <strong>{{ m.subject }}</strong>
+          {% if not m.is_read %}<span class="badge badge-info">جدید</span>{% endif %}
+        </div>
+        <div class="text-xs muted">{{ m.name }} (<span class="ltr">{{ m.contact }}</span>) • {{ m.created_at | jalali }}</div>
+        <p class="text-sm text-2 mt-1">{{ m.message }}</p>
+        <div class="flex gap-1">
+          <form method="post" action="/admin/messages/{{ m.id }}/read"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-soft btn-sm">{{ 'خوانده‌نشده' if m.is_read else 'علامت خوانده‌شده' }}</button></form>
+          <form method="post" action="/admin/messages/{{ m.id }}/delete"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-danger-soft btn-sm">حذف</button></form>
+        </div>
+      </div>
+    {% else %}
+      <p class="muted text-sm center">پیامی دریافت نشده است.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

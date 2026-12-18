@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}حساب کاربری — {{ settings.site_name }}{% endblock %}
+{% block content %}
+<div class="container mt-3">
+  <div class="flex items-center justify-between wrap gap-2 mb-3">
+    <div>
+      <h1 class="section-title">سلام، {{ user.name }}</h1>
+      <div class="text-sm muted ltr" style="text-align:right;">{{ user.identifier }}</div>
+    </div>
+    <div class="flex gap-1">
+      {% if user.is_admin %}<a href="/admin" class="btn btn-soft btn-sm">پنل مدیریت</a>{% endif %}
+      <a href="/auth/logout" class="btn btn-danger-soft btn-sm">خروج</a>
+    </div>
+  </div>
+
+  <div class="tabs mb-3">
+    <a href="/account?tab=orders" class="tab-btn {% if tab == 'orders' %}active{% endif %}">سفارش‌ها ({{ orders | length }})</a>
+    <a href="/account?tab=downloads" class="tab-btn {% if tab == 'downloads' %}active{% endif %}">دانلودها و لایسنس‌ها ({{ completed_items | length }})</a>
+    <a href="/account?tab=wishlist" class="tab-btn {% if tab == 'wishlist' %}active{% endif %}">علاقه‌مندی‌ها ({{ wish_products | length }})</a>
+    <a href="/account?tab=profile" class="tab-btn {% if tab == 'profile' %}active{% endif %}">پروفایل و رمز عبور</a>
+  </div>
+
+  {% if tab == 'orders' %}
+    <div class="card card-pad">
+      {% if orders %}
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>کد سفارش</th><th>تاریخ</th><th>مبلغ واریزی</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+            <tbody>
+              {% for o in orders %}
+                <tr>
+                  <td class="mono fw-700">{{ o.code }}</td>
+                  <td class="text-sm muted">{{ o.created_at | jalali }}</td>
+                  <td class="fw-700">{{ o.payable_amount | toman }}</td>
+                  <td><span class="badge badge-{{ o.status | status_badge }}">{{ o.status | status_label }}</span></td>
+                  <td><a href="/orders/{{ o.code }}" class="btn btn-soft btn-sm">{{ 'مشاهده / دانلود' if o.status == 'completed' else 'پیگیری / پرداخت' }}</a></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="center muted" style="padding:40px;">هنوز سفارشی ثبت نکرده‌اید. <a href="/shop" class="fw-700" style="color:var(--accent);">رفتن به فروشگاه</a></div>
+      {% endif %}
+    </div>
+
+  {% elif tab == 'downloads' %}
+    {% if completed_items %}
+      <div class="flex-col gap-2">
+        {% for item in completed_items %}
+          <div class="card card-pad">
+            <div class="flex justify-between items-center wrap gap-1 mb-2">
+              <div>
+                <strong>{{ item.title_snapshot }}{% if item.variant_snapshot %} — {{ item.variant_snapshot }}{% endif %}</strong>
+                <div class="text-xs muted">سفارش <span class="mono">{{ item.order.code }}</span></div>
+              </div>
+              <span class="badge badge-success">{{ item.product_type | ptype }}</span>
+            </div>
+            {% for lk in item.licenses %}
+              <div class="license-box mb-1">
+                <span>{{ lk.key_value }}</span>
+                <button type="button" class="btn btn-soft btn-sm" onclick="copyText({{ lk.key_value | tojson }}, 'کد کپی شد!')">کپی</button>
+              </div>
+            {% endfor %}
+            {% if item.product and item.product.files %}
+              <div class="flex gap-1 wrap mt-1">
+                {% for pf in item.product.files %}
+                  {% if not pf.variant_id or pf.variant_id == item.variant_id %}
+                    <a href="/downloads/{{ item.id }}/{{ pf.id }}" class="btn btn-primary btn-sm">⬇ {{ pf.display_name }} ({{ pf.file_size | filesize }})</a>
+                  {% endif %}
+                {% endfor %}
+              </div>
+            {% endif %}
+            {% set link_url = (item.variant.delivery_link if item.variant and item.variant.delivery_link else (item.product.delivery_link if item.product else None)) %}
+            {% if link_url %}
+              <a href="{{ link_url }}" target="_blank" rel="noopener" class="btn btn-outline btn-sm mt-1">ورود به لینک اختصاصی ↗</a>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card card-pad-lg center muted">پس از تایید اولین سفارش، فایل‌ها و لایسنس‌های شما اینجا ذخیره می‌شوند.</div>
+    {% endif %}
+
+  {% elif tab == 'wishlist' %}
+    {% if wish_products %}
+      <div class="product-grid">{% for p in wish_products %}{% include "partials/product_card.html" %}{% endfor %}</div>
+    {% else %}
+      <div class="card card-pad-lg center muted">لیست علاقه‌مندی‌های شما خالی است.</div>
+    {% endif %}
+
+  {% elif tab == 'profile' %}
+    <div class="grid-2">
+      <div class="card card-pad-lg">
+        <h2 style="margin:0 0 14px;font-size:18px;">ویرایش مشخصات</h2>
+        <form method="post" action="/account/profile" class="flex-col gap-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="field"><label>نام و نام خانوادگی</label><input class="input" name="name" value="{{ user.name }}" required></div>
+          <div class="field"><label>شماره موبایل</label><input class="input ltr" name="phone" value="{{ user.phone or '' }}" placeholder="09123456789"></div>
+          <div class="field"><label>ایمیل</label><input class="input ltr" type="email" name="email" value="{{ user.email or '' }}" placeholder="you@example.com"></div>
+          <button type="submit" class="btn btn-primary">ذخیره تغییرات</button>
+        </form>
+      </div>
+      <div class="card card-pad-lg">
+        <h2 style="margin:0 0 14px;font-size:18px;">تغییر رمز عبور</h2>
+        <form method="post" action="/account/password" class="flex-col gap-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="field"><label>رمز عبور فعلی</label><input class="input ltr" type="password" name="current_password" required></div>
+          <div class="field"><label>رمز عبور جدید</label><input class="input ltr" type="password" name="new_password" required minlength="6"></div>
+          <button type="submit" class="btn btn-soft">تغییر رمز عبور</button>
+        </form>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

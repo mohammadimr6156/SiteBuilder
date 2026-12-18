@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <div class="container hero-grid">
+    <div>
+      {% if settings.hero_badge %}
+        <span class="badge badge-primary" style="padding:5px 13px;font-size:13px;">⚡ {{ settings.hero_badge }}</span>
+      {% endif %}
+      <h1 class="hero-title">{{ settings.hero_title }}</h1>
+      <p class="hero-subtitle">{{ settings.hero_subtitle }}</p>
+      <div class="flex gap-1 wrap">
+        <a href="/shop" class="btn btn-primary btn-lg">{{ settings.hero_cta_primary or 'مشاهده محصولات' }}</a>
+        <a href="/shop?sale=1" class="btn btn-outline btn-lg">{{ settings.hero_cta_secondary or 'پیشنهادهای ویژه' }}</a>
+      </div>
+      <div class="hero-stats">
+        <div class="hero-stat"><strong>{{ stats.products | num }}+</strong><span>محصول فعال</span></div>
+        <div class="hero-stat"><strong>{{ stats.sales | num }}+</strong><span>تحویل موفق</span></div>
+        <div class="hero-stat"><strong>۲۴/۷</strong><span>تایید خودکار واریز</span></div>
+      </div>
+    </div>
+
+    <div class="hero-visual">
+      <div class="flex items-center justify-between">
+        <strong class="text-sm">روند خرید و تحویل آنی</strong>
+        <span class="badge badge-success">کاملاً خودکار</span>
+      </div>
+      <div class="hero-flow-step">
+        <div class="hero-flow-num">۱</div>
+        <div>
+          <div class="fw-700 text-sm">انتخاب محصول دیجیتالی</div>
+          <div class="text-xs muted">فایل، لایسنس، قالب، دوره یا اشتراک</div>
+        </div>
+      </div>
+      <div class="hero-flow-step">
+        <div class="hero-flow-num">۲</div>
+        <div>
+          <div class="fw-700 text-sm">واریز کارت‌به‌کارت با مبلغ یکتا</div>
+          <div class="text-xs muted">مثلاً برای ۱,۰۰۰ تومان مبلغ اختصاصی ۱,۰۰۲ تومان</div>
+        </div>
+      </div>
+      <div class="hero-flow-step">
+        <div class="hero-flow-num">۳</div>
+        <div>
+          <div class="fw-700 text-sm">تایید آنی با پیامک بانکی</div>
+          <div class="text-xs muted">تشخیص خودکار و آزادسازی فوری دانلود و لایسنس</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="container">
+  <div class="trust-grid">
+    <div class="trust-item">
+      <div class="trust-ico">⚡</div>
+      <div><div class="fw-700 text-sm">تحویل لحظه‌ای</div><div class="text-xs muted">دانلود و لایسنس بلافاصله پس از تایید</div></div>
+    </div>
+    <div class="trust-item">
+      <div class="trust-ico">💳</div>
+      <div><div class="fw-700 text-sm">کارت‌به‌کارت هوشمند</div><div class="text-xs muted">بدون نیاز به درگاه؛ با تایید پیامکی</div></div>
+    </div>
+    <div class="trust-item">
+      <div class="trust-ico">🔒</div>
+      <div><div class="fw-700 text-sm">خرید امن و مطمئن</div><div class="text-xs muted">امکان آپلود فیش و پیگیری دستی</div></div>
+    </div>
+    <div class="trust-item">
+      <div class="trust-ico">💬</div>
+      <div><div class="fw-700 text-sm">پشتیبانی پاسخگو</div><div class="text-xs muted">{{ settings.contact_support_hours or 'همه‌روزه در کنار شما' }}</div></div>
+    </div>
+  </div>
+</section>
+
+{% if categories %}
+<section class="container section">
+  <div class="section-head">
+    <div>
+      <h2 class="section-title">دسته‌بندی محصولات</h2>
+      <p class="section-sub">محصول مورد نظرتان را سریع‌تر پیدا کنید</p>
+    </div>
+    <a href="/shop" class="btn btn-ghost btn-sm">همه دسته‌ها ←</a>
+  </div>
+  <div class="cat-grid">
+    {% for c in categories %}
+      <a href="/shop?category={{ c.slug }}" class="cat-card">
+        <div class="cat-ico" style="background:{{ c.color }};">
+          {% if c.icon == 'key' %}🔑{% elif c.icon == 'palette' %}🎨{% elif c.icon == 'book' %}📚{% elif c.icon == 'code' %}💻{% elif c.icon == 'video' %}🎬{% elif c.icon == 'music' %}🎵{% else %}📦{% endif %}
+        </div>
+        <div style="min-width:0;">
+          <div class="fw-700">{{ c.name }}</div>
+          <div class="text-xs muted">{{ cat_counts.get(c.id, 0) | num }} محصول</div>
+        </div>
+      </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if featured_products %}
+<section class="container section">
+  <div class="section-head">
+    <div>
+      <h2 class="section-title">پیشنهادهای ویژه</h2>
+      <p class="section-sub">محبوب‌ترین محصولات منتخب فروشگاه</p>
+    </div>
+    <a href="/shop?sale=1" class="btn btn-ghost btn-sm">مشاهده همه ←</a>
+  </div>
+  <div class="product-grid">
+    {% for p in featured_products %}
+      {% include "partials/product_card.html" %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="container section">
+  <div class="promo-box">
+    <div>
+      <h2>{{ settings.promo_title }}</h2>
+      <p>{{ settings.promo_subtitle }}</p>
+    </div>
+    <a href="/shop" class="btn btn-lg" style="background:#fff;color:#0f172a;font-weight:800;">شروع خرید</a>
+  </div>
+</section>
+
+{% if latest_products %}
+<section class="container section">
+  <div class="section-head">
+    <div>
+      <h2 class="section-title">جدیدترین محصولات</h2>
+      <p class="section-sub">تازه‌ترین فایل‌ها، لایسنس‌ها و دوره‌های اضافه‌شده</p>
+    </div>
+    <a href="/shop?sort=newest" class="btn btn-ghost btn-sm">مشاهده همه ←</a>
+  </div>
+  <div class="product-grid">
+    {% for p in latest_products %}
+      {% include "partials/product_card.html" %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% set faqs = settings.faq_json | from_json %}
+{% if faqs %}
+<section class="container section">
+  <div class="section-head">
+    <div>
+      <h2 class="section-title">سوالات متداول</h2>
+      <p class="section-sub">پاسخ به پرسش‌های رایج درباره خرید و پرداخت خودکار</p>
+    </div>
+  </div>
+  <div class="faq-list">
+    {% for item in faqs %}
+      <details class="faq-item">
+        <summary>{{ item.q }}</summary>
+        <div class="faq-a">{{ item.a }}</div>
+      </details>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

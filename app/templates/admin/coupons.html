@@ -1,0 +1,60 @@
+{% extends "admin/base.html" %}
+{% block heading %}کدهای تخفیف{% endblock %}
+{% block content %}
+<div class="grid-2">
+  <div class="card card-pad">
+    <h2 style="margin:0 0 12px;font-size:17px;">ساخت کد تخفیف جدید</h2>
+    <form method="post" action="/admin/coupons/save" class="flex-col gap-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-grid-2">
+        <div class="field"><label>کد (انگلیسی) *</label><input class="input ltr" name="code" placeholder="OFF20" required></div>
+        <div class="field">
+          <label>نوع تخفیف</label>
+          <select class="select" name="discount_type">
+            <option value="percent">درصدی (%)</option>
+            <option value="fixed">مبلغ ثابت (تومان)</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div class="field"><label>مقدار *</label><input class="input ltr" type="number" name="value" value="10" required></div>
+        <div class="field"><label>سقف تخفیف (تومان — اختیاری)</label><input class="input ltr" type="number" name="max_discount" placeholder="مثلاً 200000"></div>
+      </div>
+      <div class="form-grid-3">
+        <div class="field"><label>حداقل سفارش</label><input class="input ltr" type="number" name="min_order_amount" value="0"></div>
+        <div class="field"><label>کل مصرف (۰=نامحدود)</label><input class="input ltr" type="number" name="max_uses" value="0"></div>
+        <div class="field"><label>مصرف هر کاربر</label><input class="input ltr" type="number" name="max_uses_per_user" value="1"></div>
+      </div>
+      <div class="field"><label>تاریخ انقضا (میلادی — اختیاری)</label><input class="input ltr" type="datetime-local" name="expires_at"></div>
+      <button class="btn btn-primary">ایجاد کد تخفیف</button>
+    </form>
+  </div>
+
+  <div class="card card-pad">
+    <h2 style="margin:0 0 12px;font-size:17px;">کدهای ثبت‌شده</h2>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>کد</th><th>مقدار</th><th>مصرف</th><th>وضعیت</th><th></th></tr></thead>
+        <tbody>
+          {% for c in coupons %}
+            <tr>
+              <td class="mono fw-700">{{ c.code }}</td>
+              <td>{{ c.value ~ '٪' if c.discount_type == 'percent' else (c.value | toman) }}</td>
+              <td>{{ c.used_count }} / {{ c.max_uses if c.max_uses > 0 else '∞' }}</td>
+              <td>
+                <form method="post" action="/admin/coupons/{{ c.id }}/toggle">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button class="badge {{ 'badge-success' if c.is_active else 'badge-muted' }}" style="border:none;">{{ 'فعال' if c.is_active else 'غیرفعال' }}</button>
+                </form>
+              </td>
+              <td><form method="post" action="/admin/coupons/{{ c.id }}/delete" onsubmit="return confirm('حذف شود؟');"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-danger-soft btn-sm">حذف</button></form></td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5" class="center muted">کد تخفیفی وجود ندارد.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

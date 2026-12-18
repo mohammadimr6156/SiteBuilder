@@ -1,0 +1,100 @@
+{% extends "admin/base.html" %}
+{% block heading %}سفارش {{ order.code }}{% endblock %}
+{% block top_actions %}
+  <a href="/admin/orders" class="btn btn-outline btn-sm">بازگشت</a>
+  <a href="/orders/{{ order.code }}" target="_blank" class="btn btn-soft btn-sm">نمای مشتری ↗</a>
+{% endblock %}
+{% block content %}
+<div class="grid-2 mb-3">
+  <div class="card card-pad flex-col gap-2">
+    <div class="flex justify-between items-center">
+      <h2 style="margin:0;font-size:17px;">مشخصات سفارش</h2>
+      <span class="badge badge-{{ order.status | status_badge }}">{{ order.status | status_label }}</span>
+    </div>
+    <div class="text-sm"><strong>مشتری:</strong> {{ order.user.name }} (<span class="ltr">{{ order.user.identifier }}</span>)</div>
+    <div class="text-sm"><strong>تاریخ ثبت:</strong> {{ order.created_at | jalali }}</div>
+    {% if order.submitted_at %}<div class="text-sm"><strong>اعلام پرداخت:</strong> {{ order.submitted_at | jalali }}</div>{% endif %}
+    {% if order.paid_at %}<div class="text-sm"><strong>تاریخ تایید:</strong> {{ order.paid_at | jalali }} ({{ order.verified_by }})</div>{% endif %}
+    <div class="text-sm"><strong>کارت مقصد:</strong> <span class="mono">{{ order.card_number_snapshot | card }}</span> ({{ order.bank_name_snapshot }})</div>
+    <div style="padding:12px;border-radius:12px;background:var(--accent-soft);">
+      <div class="text-xs muted">مبلغ یکتای مورد انتظار (واریزی):</div>
+      <div style="font-size:24px;font-weight:900;color:var(--accent);">{{ order.payable_amount | toman }}</div>
+      <div class="text-xs muted">جمع کل: {{ order.subtotal | toman }} | تخفیف: {{ order.discount_amount | toman }} | عدد یکتا: +{{ order.unique_offset }}</div>
+    </div>
+    {% if order.payer_card_last4 or order.tracking_code or order.customer_note %}
+      <div style="padding:10px;border-radius:10px;background:var(--bg);border:1px solid var(--border);" class="text-sm">
+        {% if order.payer_card_last4 %}<div><strong>۴ رقم آخر کارت مبدأ:</strong> <span class="mono">{{ order.payer_card_last4 }}</span></div>{% endif %}
+        {% if order.tracking_code %}<div><strong>کد پیگیری:</strong> <span class="mono">{{ order.tracking_code }}</span></div>{% endif %}
+        {% if order.customer_note %}<div><strong>یادداشت مشتری:</strong> {{ order.customer_note }}</div>{% endif %}
+      </div>
+    {% endif %}
+
+    {% if order.status != 'completed' %}
+      <div class="flex gap-1 wrap mt-1">
+        <form method="post" action="/admin/orders/{{ order.code }}/approve" onsubmit="return confirm('سفارش تایید و لایسنس/دانلود آزاد شود؟');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn btn-success">✓ تایید و تحویل آنی</button>
+        </form>
+        <form method="post" action="/admin/orders/{{ order.code }}/cancel" onsubmit="return confirm('لغو شود؟');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn btn-outline">لغو سفارش</button>
+        </form>
+      </div>
+      <form method="post" action="/admin/orders/{{ order.code }}/reject" class="flex gap-1 mt-1">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input class="input" name="reason" placeholder="علت رد پرداخت (اختیاری)">
+        <button class="btn btn-danger-soft">رد پرداخت</button>
+      </form>
+    {% endif %}
+  </div>
+
+  <div class="card card-pad flex-col gap-2">
+    <h2 style="margin:0;font-size:17px;">فیش واریزی و پیامک منطبق</h2>
+    {% if order.receipt_image %}
+      <a href="/media/receipts/{{ order.code }}" target="_blank">
+        <img src="/media/receipts/{{ order.code }}" alt="فیش واریزی" style="max-height:300px;border-radius:12px;border:1px solid var(--border);margin:0 auto;">
+      </a>
+    {% else %}
+      <div class="muted text-sm center" style="padding:28px;border:1px dashed var(--border);border-radius:12px;">فیشی توسط مشتری آپلود نشده است.</div>
+    {% endif %}
+
+    {% if matched_sms %}
+      <div class="alert alert-success text-xs" style="flex-direction:column;align-items:flex-start;">
+        <strong>پیامک بانکی منطبق (#{{ matched_sms.id }})</strong>
+        <div>فرستنده: {{ matched_sms.sender }} | بانک: {{ matched_sms.bank_detected or '—' }} | مبلغ: {{ matched_sms.parsed_amount_toman | toman }}</div>
+        <div style="white-space:pre-wrap;margin-top:4px;">{{ matched_sms.body }}</div>
+      </div>
+    {% endif %}
+
+    <form method="post" action="/admin/orders/{{ order.code }}/note" class="flex-col gap-1 mt-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label class="text-xs fw-700 muted">یادداشت خصوصی مدیر</label>
+      <textarea class="textarea" name="admin_note" rows="2">{{ order.admin_note }}</textarea>
+      <div><button class="btn btn-soft btn-sm">ذخیره یادداشت</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="card card-pad">
+  <h2 style="margin:0 0 12px;font-size:17px;">اقلام سفارش و لایسنس‌های اختصاص‌یافته</h2>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>محصول</th><th>تعداد</th><th>جمع</th><th>کلیدهای اختصاص‌یافته</th></tr></thead>
+      <tbody>
+        {% for it in order.items %}
+          <tr>
+            <td><strong>{{ it.title_snapshot }}</strong>{% if it.variant_snapshot %} <span class="text-xs muted">({{ it.variant_snapshot }})</span>{% endif %}</td>
+            <td>{{ it.quantity }}</td>
+            <td class="fw-700">{{ it.line_total | toman }}</td>
+            <td class="mono text-xs">
+              {% for lk in it.licenses %}
+                <div>{{ lk.key_value }} <span class="badge badge-muted">{{ lk.status }}</span></div>
+              {% else %}—{% endfor %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

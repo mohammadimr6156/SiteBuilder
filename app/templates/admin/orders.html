@@ -1,0 +1,50 @@
+{% extends "admin/base.html" %}
+{% block heading %}مدیریت سفارش‌ها{% endblock %}
+{% block top_actions %}
+  <a href="/admin/export/orders.csv" class="btn btn-outline btn-sm">خروجی Excel/CSV</a>
+{% endblock %}
+{% block content %}
+<div class="card card-pad mb-2">
+  <form method="get" class="flex gap-1 wrap">
+    <input class="input" style="max-width:280px;" name="q" value="{{ q }}" placeholder="کد سفارش، نام، موبایل یا مبلغ دقیق...">
+    <select class="select" name="status" style="max-width:200px;">
+      <option value="">همه وضعیت‌ها</option>
+      <option value="awaiting_verification" {% if status_filter == 'awaiting_verification' %}selected{% endif %}>در انتظار تایید</option>
+      <option value="pending_payment" {% if status_filter == 'pending_payment' %}selected{% endif %}>در انتظار پرداخت</option>
+      <option value="completed" {% if status_filter == 'completed' %}selected{% endif %}>تکمیل‌شده</option>
+      <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>رد شده</option>
+      <option value="expired" {% if status_filter == 'expired' %}selected{% endif %}>منقضی شده</option>
+      <option value="cancelled" {% if status_filter == 'cancelled' %}selected{% endif %}>لغو شده</option>
+    </select>
+    <button class="btn btn-soft">فیلتر</button>
+    {% if q or status_filter %}<a href="/admin/orders" class="btn btn-outline">پاک</a>{% endif %}
+  </form>
+</div>
+
+<div class="card card-pad">
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>کد سفارش</th><th>مشتری</th><th>مبلغ اصلی</th><th>مبلغ یکتا (واریزی)</th><th>فیش</th><th>وضعیت</th><th>تاریخ</th><th></th></tr></thead>
+      <tbody>
+        {% for o in orders %}
+          <tr>
+            <td class="mono fw-700"><a href="/admin/orders/{{ o.code }}">{{ o.code }}</a></td>
+            <td><strong>{{ o.user.name }}</strong><div class="text-xs muted ltr" style="text-align:right;">{{ o.user.identifier }}</div></td>
+            <td class="text-sm">{{ o.total_amount | toman }}</td>
+            <td class="fw-800" style="color:var(--accent);">{{ o.payable_amount | toman }}</td>
+            <td>{% if o.receipt_image %}<span class="badge badge-success">دارد</span>{% else %}—{% endif %}</td>
+            <td>
+              <span class="badge badge-{{ o.status | status_badge }}">{{ o.status | status_label }}</span>
+              {% if o.verified_by == 'sms' %}<div class="text-xs muted">تایید پیامکی</div>{% endif %}
+            </td>
+            <td class="text-xs muted">{{ o.created_at | jalali }}</td>
+            <td><a href="/admin/orders/{{ o.code }}" class="btn btn-soft btn-sm">بررسی</a></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="center muted" style="padding:32px;">سفارشی یافت نشد.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

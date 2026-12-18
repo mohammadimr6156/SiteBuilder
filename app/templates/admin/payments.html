@@ -1,0 +1,152 @@
+{% extends "admin/base.html" %}
+{% block heading %}پرداخت کارت‌به‌کارت و درگاه پیامک بانکی{% endblock %}
+{% block content %}
+<div class="grid-2 mb-3">
+  <!-- Bank Cards -->
+  <div class="card card-pad">
+    <h2 style="margin:0 0 12px;font-size:17px;">کارت‌های بانکی</h2>
+    <form method="post" action="/admin/cards/save" class="flex-col gap-1 mb-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-grid-2">
+        <input class="input" name="bank_name" placeholder="نام بانک (مثلاً ملت / بلو)" required>
+        <input class="input" name="holder_name" placeholder="نام و نام خانوادگی صاحب کارت" required>
+      </div>
+      <input class="input ltr" name="card_number" placeholder="شماره کارت ۱۶ رقمی" required>
+      <input class="input ltr" name="sheba" placeholder="شماره شبا (اختیاری — IR...)">
+      <button class="btn btn-primary btn-sm">+ افزودن کارت بانکی</button>
+    </form>
+    {% for c in cards %}
+      <div class="flex justify-between items-center wrap gap-1" style="padding:10px 0;border-top:1px solid var(--border);">
+        <div>
+          <strong>{{ c.bank_name }}</strong> — {{ c.holder_name }}
+          <div class="mono text-sm">{{ c.card_number | card }}</div>
+        </div>
+        <div class="flex gap-1">
+          <form method="post" action="/admin/cards/{{ c.id }}/toggle"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="badge {{ 'badge-success' if c.is_active else 'badge-muted' }}" style="border:none;">{{ 'فعال' if c.is_active else 'غیرفعال' }}</button></form>
+          <form method="post" action="/admin/cards/{{ c.id }}/delete" onsubmit="return confirm('حذف شود؟');"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-danger-soft btn-sm">حذف</button></form>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <!-- Payment Rules -->
+  <div class="card card-pad">
+    <h2 style="margin:0 0 12px;font-size:17px;">تنظیمات مبلغ یکتا و پیامک</h2>
+    <form method="post" action="/admin/payments/settings" class="flex-col gap-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-grid-2">
+        <div class="field"><label>مهلت پرداخت سفارش (دقیقه)</label><input class="input ltr" type="number" name="payment_expire_minutes" value="{{ settings.payment_expire_minutes }}"></div>
+        <div class="field"><label>پنجره تطبیق پیامک (دقیقه)</label><input class="input ltr" type="number" name="payment_grace_minutes" value="{{ settings.payment_grace_minutes }}"></div>
+      </div>
+      <div class="form-grid-3">
+        <div class="field"><label>حداقل عدد یکتا</label><input class="input ltr" type="number" name="unique_offset_min" value="{{ settings.unique_offset_min }}"></div>
+        <div class="field"><label>حداکثر عدد یکتا</label><input class="input ltr" type="number" name="unique_offset_max" value="{{ settings.unique_offset_max }}"></div>
+        <div class="field">
+          <label>واحد پیش‌فرض پیامک</label>
+          <select class="select" name="sms_default_currency">
+            <option value="rial" {% if settings.sms_default_currency == 'rial' %}selected{% endif %}>ریال (تبدیل خودکار ÷ ۱۰)</option>
+            <option value="toman" {% if settings.sms_default_currency == 'toman' %}selected{% endif %}>تومان</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>لیست مجاز سرشماره‌های بانک (اختیاری — با ویرگول جدا کنید)</label>
+        <input class="input ltr" name="sms_sender_whitelist" value="{{ settings.sms_sender_whitelist }}" placeholder="خالی = قبول همه | مثال: BankMellat,blu,982000">
+      </div>
+      <button class="btn btn-primary">ذخیره تنظیمات</button>
+    </form>
+  </div>
+</div>
+
+<!-- Webhook Setup & Guide -->
+<div class="card card-pad-lg mb-3">
+  <h2 style="margin:0 0 10px;font-size:18px;">اتصال گوشی اندروید برای تایید خودکار (Webhook)</h2>
+  <p class="text-sm text-2">در یکی از اپلیکیشن‌های فوروارد پیامک اندروید مانند <strong>SMS Forwarder</strong>، <strong>MacroDroid</strong> یا <strong>Tasker</strong> یک قانون بسازید که پیامک‌های بانکی را به آدرس زیر با متد <code>POST</code> ارسال کند:</p>
+
+  <div class="grid-2 mt-2">
+    <div class="flex-col gap-1">
+      <label class="text-xs fw-700 muted">آدرس وب‌هوک (با کلید در Query برای اپ‌های ساده):</label>
+      <div class="license-box text-xs">
+        <span>{{ webhook_url }}?secret={{ settings.sms_webhook_secret }}</span>
+        <button type="button" class="btn btn-soft btn-sm" onclick="copyText('{{ webhook_url }}?secret={{ settings.sms_webhook_secret }}', 'آدرس وب‌هوک کپی شد!')">کپی</button>
+      </div>
+      <label class="text-xs fw-700 muted mt-1">کلید محرمانه (Header: <code>X-Webhook-Secret</code>):</label>
+      <div class="license-box text-xs">
+        <span>{{ settings.sms_webhook_secret }}</span>
+        <div class="flex gap-1">
+          <button type="button" class="btn btn-soft btn-sm" onclick="copyText('{{ settings.sms_webhook_secret }}', 'کلید کپی شد!')">کپی</button>
+          <form method="post" action="/admin/payments/regenerate-secret" onsubmit="return confirm('کلید قبلی از کار می‌افتد. ادامه؟');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn-danger-soft btn-sm">تولید مجدد</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    <div>
+      <label class="text-xs fw-700 muted">نمونه بدنه JSON (فرمت‌های form-data و فیلدهای text/message/body نیز پشتیبانی می‌شوند):</label>
+      <pre class="code-block mt-1">POST {{ webhook_url }}
+Content-Type: application/json
+X-Webhook-Secret: {{ settings.sms_webhook_secret }}
+
+{
+  "sender": "{from}",
+  "message": "{msg}"
+}</pre>
+    </div>
+  </div>
+</div>
+
+<!-- Live SMS Tester -->
+<div class="card card-pad mb-3">
+  <h2 style="margin:0 0 10px;font-size:17px;">شبیه‌ساز و تست تحلیل‌گر پیامک بانکی</h2>
+  <p class="text-xs muted mb-2">متن یک پیامک واقعی از بانک خود را اینجا بگذارید تا مطمئن شوید سیستم واریز/برداشت و مبلغ را درست تشخیص می‌دهد (هیچ سفارشی تایید نمی‌شود).</p>
+  <div class="grid-2">
+    <div class="flex-col gap-1">
+      <input id="smsTestSender" class="input ltr" placeholder="فرستنده (مثلاً BankMellat)" value="BankMellat">
+      <textarea id="smsTestBody" class="textarea" rows="4">بانک ملت
+حساب 123456
+واریز: 10,020 ریال
+مانده: 54,000,000 ریال</textarea>
+      <button type="button" class="btn btn-soft" onclick="runSmsTest()">تست تحلیل پیامک</button>
+    </div>
+    <div id="smsTestResult" class="flex items-center justify-center muted text-sm" style="border:1px dashed var(--border);border-radius:12px;padding:16px;">
+      نتیجه تحلیل اینجا نمایش داده می‌شود.
+    </div>
+  </div>
+</div>
+
+<!-- SMS Logs -->
+<div class="card card-pad">
+  <h2 style="margin:0 0 12px;font-size:17px;">گزارش پیامک‌های دریافتی</h2>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>زمان</th><th>فرستنده / بانک</th><th>متن</th><th>مبلغ (تومان)</th><th>وضعیت</th><th>توضیح / اتصال دستی</th></tr></thead>
+      <tbody>
+        {% for s in sms_logs %}
+          <tr>
+            <td class="text-xs muted" style="white-space:nowrap;">{{ s.received_at | jalali }}</td>
+            <td class="text-xs"><strong>{{ s.bank_detected or s.sender }}</strong><div class="muted ltr">{{ s.sender }}</div></td>
+            <td class="text-xs" style="max-width:260px;white-space:pre-wrap;">{{ s.body[:180] }}</td>
+            <td class="fw-700 text-sm">{{ (s.parsed_amount_toman | toman) if s.parsed_amount_toman else '—' }}</td>
+            <td><span class="badge badge-{{ 'success' if s.status == 'matched' else ('warning' if s.status == 'unmatched' else ('danger' if s.status in ('auth_failed','error') else 'muted')) }}">{{ s.status }}</span></td>
+            <td class="text-xs">
+              <div>{{ s.note }}</div>
+              {% if s.status == 'unmatched' and s.direction == 'credit' and open_orders %}
+                <form method="post" action="/admin/payments/sms/{{ s.id }}/match" class="flex gap-1 mt-1">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <select class="select" name="order_code" style="padding:4px 6px;font-size:11px;">
+                    {% for oo in open_orders %}<option value="{{ oo.code }}">{{ oo.code }} ({{ oo.payable_amount | toman(false) }})</option>{% endfor %}
+                  </select>
+                  <button class="btn btn-success btn-sm" style="padding:4px 8px;font-size:11px;">متصل کن</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="center muted" style="padding:28px;">هنوز پیامکی دریافت نشده است.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends "admin/base.html" %}
+{% block heading %}بانک اطلاعاتی کاربران{% endblock %}
+{% block top_actions %}
+  <a href="/admin/export/users.csv" class="btn btn-primary btn-sm">⬇ خروجی Excel/CSV کاربران</a>
+{% endblock %}
+{% block content %}
+<div class="card card-pad mb-2">
+  <form method="get" class="flex gap-1 wrap">
+    <input class="input" style="max-width:340px;" name="q" value="{{ q }}" placeholder="جستجوی نام، موبایل یا ایمیل...">
+    <button class="btn btn-soft">جستجو</button>
+    {% if q %}<a href="/admin/users" class="btn btn-outline">پاک</a>{% endif %}
+  </form>
+</div>
+
+<div class="card card-pad">
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>نام</th><th>موبایل / ایمیل</th><th>سفارش‌ها</th><th>مجموع خرید</th><th>عضویت</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+      <tbody>
+        {% for u in users %}
+          {% set st = user_stats.get(u.id, {'orders': 0, 'spent': 0}) %}
+          <tr>
+            <td><strong>{{ u.name }}</strong> {% if u.is_admin %}<span class="badge badge-primary">مدیر</span>{% endif %}</td>
+            <td class="text-sm ltr" style="text-align:right;">{{ u.phone or '' }}{% if u.phone and u.email %}<br>{% endif %}{{ u.email or '' }}</td>
+            <td>{{ st.orders }}</td>
+            <td class="fw-700">{{ st.spent | toman }}</td>
+            <td class="text-xs muted">{{ u.created_at | jalali(false) }}</td>
+            <td><span class="badge {{ 'badge-success' if u.is_active else 'badge-danger' }}">{{ 'فعال' if u.is_active else 'مسدود' }}</span></td>
+            <td>
+              <div class="flex gap-1 wrap">
+                {% if u.id != user.id %}
+                  <form method="post" action="/admin/users/{{ u.id }}/toggle-active">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="btn btn-outline btn-sm">{{ 'مسدود' if u.is_active else 'فعال' }}</button>
+                  </form>
+                {% endif %}
+                <form method="post" action="/admin/users/{{ u.id }}/reset-password" class="flex gap-1" onsubmit="return this.new_password.value.length>=6;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input class="input ltr" style="width:120px;padding:5px 8px;font-size:12px;" name="new_password" placeholder="رمز جدید...">
+                  <button class="btn btn-soft btn-sm">تغییر رمز</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

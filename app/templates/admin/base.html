@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}پنل مدیریت — {{ settings.site_name }}{% endblock %}</title>
+  <link rel="icon" href="{{ settings.logo_url or '/static/img/favicon.svg' }}">
+  <link rel="stylesheet" href="/static/css/style.css?v={{ app_version }}">
+  <style>:root { --accent: {{ settings.accent_color or '#4f46e5' }}; }</style>
+  <script>
+    (function(){
+      var t = localStorage.getItem('sb_theme');
+      if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body>
+  <div class="admin-shell">
+    <aside id="adminSidebar" class="admin-sidebar">
+      <div class="flex items-center justify-between">
+        <a href="/admin" class="brand" style="font-size:16px;">
+          <img class="brand-logo" src="{{ settings.logo_url or '/static/img/favicon.svg' }}" alt="">
+          <span>{{ settings.site_name }}</span>
+        </a>
+        <button class="btn-icon mobile-only" onclick="toggleAdminSidebar()">×</button>
+      </div>
+      <div class="text-xs muted mt-1" style="padding-right:4px;">پنل مدیریت • {{ app_version }}</div>
+
+      <nav class="admin-nav">
+        <a href="/admin" class="admin-link {% if admin_tab == 'dashboard' %}active{% endif %}"><span>📊 داشبورد</span></a>
+        <a href="/admin/orders" class="admin-link {% if admin_tab == 'orders' %}active{% endif %}">
+          <span>🧾 سفارش‌ها</span>
+          {% if pending_orders_count > 0 %}<span class="badge badge-danger">{{ pending_orders_count }}</span>{% endif %}
+        </a>
+        <a href="/admin/products" class="admin-link {% if admin_tab == 'products' %}active{% endif %}"><span>📦 محصولات</span></a>
+        <a href="/admin/categories" class="admin-link {% if admin_tab == 'categories' %}active{% endif %}"><span>🗂️ دسته‌بندی‌ها</span></a>
+        <a href="/admin/coupons" class="admin-link {% if admin_tab == 'coupons' %}active{% endif %}"><span>🏷️ کدهای تخفیف</span></a>
+        <a href="/admin/users" class="admin-link {% if admin_tab == 'users' %}active{% endif %}"><span>👥 کاربران</span></a>
+        <a href="/admin/payments" class="admin-link {% if admin_tab == 'payments' %}active{% endif %}"><span>💳 پرداخت و پیامک</span></a>
+        <a href="/admin/reviews" class="admin-link {% if admin_tab == 'reviews' %}active{% endif %}"><span>💬 دیدگاه‌ها و پیام‌ها</span></a>
+        <a href="/admin/settings" class="admin-link {% if admin_tab == 'settings' %}active{% endif %}"><span>⚙️ تنظیمات و بکاپ</span></a>
+      </nav>
+
+      <div style="margin-top:auto;padding-top:16px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:6px;">
+        <a href="/" target="_blank" class="btn btn-outline btn-sm w-full">مشاهده فروشگاه ↗</a>
+        <div class="flex gap-1">
+          <button type="button" class="btn btn-soft btn-sm w-full" onclick="toggleTheme()">تغییر تم</button>
+          <a href="/auth/logout" class="btn btn-danger-soft btn-sm w-full">خروج</a>
+        </div>
+      </div>
+    </aside>
+
+    <main class="admin-main">
+      <div class="admin-topbar">
+        <div class="flex items-center gap-1">
+          <button class="btn-icon mobile-only" onclick="toggleAdminSidebar()">☰</button>
+          <h1 style="margin:0;font-size:22px;font-weight:900;">{% block heading %}داشبورد{% endblock %}</h1>
+        </div>
+        <div class="flex items-center gap-1 wrap">
+          {% block top_actions %}{% endblock %}
+        </div>
+      </div>
+
+      {% if flash_msg %}<div class="alert alert-success mb-2">{{ flash_msg }}</div>{% endif %}
+      {% if flash_err %}<div class="alert alert-danger mb-2">{{ flash_err }}</div>{% endif %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <div id="backdrop" class="backdrop" onclick="closeAllDrawers()"></div>
+  <script src="/static/js/app.js?v={{ app_version }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,124 @@
+{% extends "admin/base.html" %}
+{% block heading %}داشبورد مدیریت{% endblock %}
+{% block top_actions %}
+  <a href="/admin/products/new" class="btn btn-primary btn-sm">+ محصول جدید</a>
+  <a href="/admin/payments" class="btn btn-outline btn-sm">تنظیمات پیامک</a>
+{% endblock %}
+{% block content %}
+<div class="kpi-grid mb-3">
+  <div class="card kpi-card">
+    <div class="kpi-label">فروش کل</div>
+    <div class="kpi-val" style="color:var(--accent);">{{ kpi.total_rev | toman(false) }} <span class="text-xs muted">تومان</span></div>
+    <div class="text-xs muted mt-1">{{ kpi.completed_orders | num }} سفارش موفق</div>
+  </div>
+  <div class="card kpi-card">
+    <div class="kpi-label">فروش ۳۰ روز اخیر</div>
+    <div class="kpi-val">{{ kpi.month_rev | toman(false) }} <span class="text-xs muted">تومان</span></div>
+    <div class="text-xs muted mt-1">امروز: {{ kpi.today_rev | toman(false) }}</div>
+  </div>
+  <div class="card kpi-card">
+    <div class="kpi-label">سفارش‌های منتظر تایید</div>
+    <div class="kpi-val" style="color:{{ 'var(--warning)' if kpi.awaiting_count > 0 else 'var(--success)' }};">{{ kpi.awaiting_count | num }}</div>
+    <a href="/admin/orders?status=awaiting_verification" class="text-xs" style="color:var(--accent);">مشاهده و بررسی ←</a>
+  </div>
+  <div class="card kpi-card">
+    <div class="kpi-label">کاربران / محصولات فعال</div>
+    <div class="kpi-val">{{ kpi.users_count | num }} / {{ kpi.products_count | num }}</div>
+    <div class="text-xs muted mt-1">پیام خوانده‌نشده: {{ kpi.unread_msgs }} • دیدگاه: {{ kpi.pending_reviews }}</div>
+  </div>
+</div>
+
+<!-- Chart -->
+<div class="card card-pad mb-3">
+  <div class="flex justify-between items-center mb-1">
+    <h2 style="margin:0;font-size:16px;">نمودار فروش ۱۴ روز اخیر</h2>
+    <span class="text-xs muted">مبالغ به تومان</span>
+  </div>
+  <div class="chart-bars">
+    {% for c in chart %}
+      {% set pct = (c.revenue * 100 // max_chart) if max_chart > 0 else 0 %}
+      <div class="chart-col" title="{{ c.label }}: {{ c.revenue | toman }}">
+        <div class="chart-bar" style="height:{{ pct if pct > 4 else 3 }}%;"></div>
+        <span class="chart-lbl">{{ c.label }}</span>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+{% if awaiting_orders %}
+<div class="card card-pad mb-3" style="border-color:var(--warning);">
+  <h2 style="margin:0 0 12px;font-size:16px;color:var(--warning);">⏳ سفارش‌های در انتظار تایید ({{ awaiting_orders | length }})</h2>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>کد</th><th>مشتری</th><th>مبلغ یکتا</th><th>فیش</th><th>زمان</th><th>عملیات</th></tr></thead>
+      <tbody>
+        {% for o in awaiting_orders %}
+          <tr>
+            <td class="mono fw-700"><a href="/admin/orders/{{ o.code }}">{{ o.code }}</a></td>
+            <td>{{ o.user.name }}</td>
+            <td class="fw-800">{{ o.payable_amount | toman }}</td>
+            <td>{% if o.receipt_image %}<span class="badge badge-success">دارد</span>{% else %}<span class="muted text-xs">—</span>{% endif %}</td>
+            <td class="text-xs muted">{{ (o.submitted_at or o.created_at) | jalali }}</td>
+            <td class="flex gap-1">
+              <a href="/admin/orders/{{ o.code }}" class="btn btn-outline btn-sm">جزئیات</a>
+              <form method="post" action="/admin/orders/{{ o.code }}/approve" onsubmit="return confirm('سفارش تایید و تحویل شود؟');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn btn-success btn-sm">تایید</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="grid-2">
+  <div class="card card-pad">
+    <div class="flex justify-between items-center mb-2">
+      <h2 style="margin:0;font-size:16px;">آخرین سفارش‌ها</h2>
+      <a href="/admin/orders" class="text-xs" style="color:var(--accent);">همه ←</a>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>کد</th><th>مبلغ</th><th>وضعیت</th></tr></thead>
+        <tbody>
+          {% for o in recent_orders %}
+            <tr>
+              <td><a href="/admin/orders/{{ o.code }}" class="mono fw-700">{{ o.code }}</a><div class="text-xs muted">{{ o.user.name }}</div></td>
+              <td class="fw-700 text-sm">{{ o.payable_amount | toman }}</td>
+              <td><span class="badge badge-{{ o.status | status_badge }}">{{ o.status | status_label }}</span></td>
+            </tr>
+          {% else %}
+            <tr><td colspan="3" class="center muted text-sm">سفارشی ثبت نشده</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card card-pad">
+    <div class="flex justify-between items-center mb-2">
+      <h2 style="margin:0;font-size:16px;">آخرین پیامک‌های دریافتی</h2>
+      <a href="/admin/payments" class="text-xs" style="color:var(--accent);">همه ←</a>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>فرستنده / بانک</th><th>مبلغ</th><th>وضعیت</th></tr></thead>
+        <tbody>
+          {% for s in recent_sms %}
+            <tr>
+              <td class="text-sm"><strong>{{ s.bank_detected or s.sender }}</strong><div class="text-xs muted">{{ s.received_at | jalali }}</div></td>
+              <td class="text-sm fw-700">{{ (s.parsed_amount_toman | toman) if s.parsed_amount_toman else '—' }}</td>
+              <td><span class="badge badge-{{ 'success' if s.status == 'matched' else ('warning' if s.status == 'unmatched' else 'muted') }}">{{ s.status }}</span></td>
+            </tr>
+          {% else %}
+            <tr><td colspan="3" class="center muted text-sm">هنوز پیامکی دریافت نشده</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

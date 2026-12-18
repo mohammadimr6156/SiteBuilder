@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}فروشگاه — {{ settings.site_name }}{% endblock %}
+{% block content %}
+<div class="container mt-3">
+  <div class="section-head">
+    <div>
+      <h1 class="section-title">{{ active_category.name if active_category else 'همه محصولات' }}</h1>
+      <p class="section-sub">{{ total | num }} محصول یافت شد</p>
+    </div>
+  </div>
+
+  <div class="shop-layout">
+    <aside class="card card-pad">
+      <form method="get" action="/shop" class="flex-col gap-2">
+        <div class="field">
+          <label>جستجو</label>
+          <input class="input" type="search" name="q" value="{{ filters.q }}" placeholder="نام یا برچسب...">
+        </div>
+        <div class="field">
+          <label>دسته‌بندی</label>
+          <select class="select" name="category">
+            <option value="">همه دسته‌ها</option>
+            {% for c in categories %}
+              <option value="{{ c.slug }}" {% if filters.category == c.slug %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label>نوع محصول</label>
+          <select class="select" name="ptype">
+            <option value="">همه انواع</option>
+            <option value="file" {% if filters.ptype == 'file' %}selected{% endif %}>فایل دانلودی</option>
+            <option value="license" {% if filters.ptype == 'license' %}selected{% endif %}>لایسنس آنی</option>
+            <option value="hybrid" {% if filters.ptype == 'hybrid' %}selected{% endif %}>فایل + لایسنس</option>
+            <option value="link" {% if filters.ptype == 'link' %}selected{% endif %}>لینک اختصاصی</option>
+          </select>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label>از قیمت</label>
+            <input class="input" type="number" name="min_price" value="{{ filters.min_price }}" placeholder="۰">
+          </div>
+          <div class="field">
+            <label>تا قیمت</label>
+            <input class="input" type="number" name="max_price" value="{{ filters.max_price }}" placeholder="تومان">
+          </div>
+        </div>
+        <div class="field">
+          <label>مرتب‌سازی</label>
+          <select class="select" name="sort">
+            <option value="newest" {% if filters.sort == 'newest' %}selected{% endif %}>جدیدترین</option>
+            <option value="popular" {% if filters.sort == 'popular' %}selected{% endif %}>پرفروش‌ترین</option>
+            <option value="price_asc" {% if filters.sort == 'price_asc' %}selected{% endif %}>ارزان‌ترین</option>
+            <option value="price_desc" {% if filters.sort == 'price_desc' %}selected{% endif %}>گران‌ترین</option>
+          </select>
+        </div>
+        <label class="check-row"><input type="checkbox" name="sale" value="1" {% if filters.sale == '1' %}checked{% endif %}> فقط تخفیف‌دارها</label>
+        <label class="check-row"><input type="checkbox" name="in_stock" value="1" {% if filters.in_stock == '1' %}checked{% endif %}> فقط کالاهای موجود</label>
+        <div class="flex gap-1">
+          <button type="submit" class="btn btn-primary w-full">اعمال فیلتر</button>
+          <a href="/shop" class="btn btn-outline">پاک</a>
+        </div>
+      </form>
+    </aside>
+
+    <div>
+      {% if products %}
+        <div class="product-grid shop-grid">
+          {% for p in products %}
+            {% include "partials/product_card.html" %}
+          {% endfor %}
+        </div>
+        {% if total_pages > 1 %}
+          <div class="flex justify-center gap-1 mt-3 wrap">
+            {% for num_p in range(1, total_pages + 1) %}
+              <a class="btn btn-sm {{ 'btn-primary' if num_p == page else 'btn-outline' }}"
+                 href="/shop?page={{ num_p }}&q={{ filters.q }}&category={{ filters.category }}&ptype={{ filters.ptype }}&sale={{ filters.sale }}&in_stock={{ filters.in_stock }}&sort={{ filters.sort }}&min_price={{ filters.min_price }}&max_price={{ filters.max_price }}">{{ num_p }}</a>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% else %}
+        <div class="card card-pad-lg center">
+          <p class="fw-700 text-lg">محصولی با این فیلترها پیدا نشد</p>
+          <a href="/shop" class="btn btn-soft mt-1">نمایش همه محصولات</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

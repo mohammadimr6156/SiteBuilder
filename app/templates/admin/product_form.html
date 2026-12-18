@@ -1,0 +1,165 @@
+{% extends "admin/base.html" %}
+{% block heading %}{{ 'ویرایش محصول' if product else 'افزودن محصول جدید' }}{% endblock %}
+{% block top_actions %}
+  <a href="/admin/products" class="btn btn-outline btn-sm">بازگشت به لیست</a>
+  {% if product %}<a href="/product/{{ product.slug }}" target="_blank" class="btn btn-soft btn-sm">مشاهده در سایت ↗</a>{% endif %}
+{% endblock %}
+{% block content %}
+<form method="post" action="/admin/products/save" enctype="multipart/form-data" class="card card-pad-lg mb-3 flex-col gap-2">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="product_id" value="{{ product.id if product else '' }}">
+
+  <div class="form-grid-2">
+    <div class="field"><label>عنوان محصول *</label><input class="input" name="title" required value="{{ product.title if product else '' }}"></div>
+    <div class="field"><label>نامک (Slug — اختیاری)</label><input class="input ltr" name="slug" value="{{ product.slug if product else '' }}" placeholder="خودکار ساخته می‌شود"></div>
+  </div>
+
+  <div class="form-grid-3">
+    <div class="field">
+      <label>دسته‌بندی</label>
+      <select class="select" name="category_id">
+        <option value="">— بدون دسته —</option>
+        {% for c in all_categories %}
+          <option value="{{ c.id }}" {% if product and product.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>نوع تحویل محصول</label>
+      <select class="select" name="product_type">
+        <option value="file" {% if not product or product.product_type == 'file' %}selected{% endif %}>فایل دانلودی</option>
+        <option value="license" {% if product and product.product_type == 'license' %}selected{% endif %}>لایسنس / اکانت (انبار کلید)</option>
+        <option value="hybrid" {% if product and product.product_type == 'hybrid' %}selected{% endif %}>ترکیبی (فایل + لایسنس)</option>
+        <option value="link" {% if product and product.product_type == 'link' %}selected{% endif %}>لینک اختصاصی</option>
+      </select>
+    </div>
+    <div class="field"><label>سقف دانلود (۰ = نامحدود)</label><input class="input ltr" type="number" name="download_limit" value="{{ product.download_limit if product else 0 }}"></div>
+  </div>
+
+  <div class="form-grid-2">
+    <div class="field"><label>قیمت اصلی (تومان)</label><input class="input ltr" type="number" name="price" required value="{{ product.price if product else 0 }}"></div>
+    <div class="field"><label>قیمت با تخفیف (اختیاری — تومان)</label><input class="input ltr" type="number" name="sale_price" value="{{ product.sale_price if product and product.sale_price is not none else '' }}"></div>
+  </div>
+
+  <div class="field"><label>توضیح کوتاه</label><input class="input" name="short_description" value="{{ product.short_description if product else '' }}"></div>
+  <div class="field"><label>توضیحات کامل (پشتیبانی از ## تیتر، **ضخیم** و - لیست)</label><textarea class="textarea" name="description" rows="6">{{ product.description if product else '' }}</textarea></div>
+
+  <div class="form-grid-2">
+    <div class="field"><label>ویژگی‌های کلیدی (هر خط یک مورد)</label><textarea class="textarea" name="features_text" rows="4">{{ '\n'.join(product.features) if product else '' }}</textarea></div>
+    <div class="field"><label>یادداشت پس از خرید (نمایش فقط به خریدار)</label><textarea class="textarea" name="delivery_note" rows="4">{{ product.delivery_note if product and product.delivery_note else '' }}</textarea></div>
+  </div>
+
+  <div class="form-grid-2">
+    <div class="field"><label>لینک اختصاصی (برای نوع لینک)</label><input class="input ltr" name="delivery_link" value="{{ product.delivery_link if product and product.delivery_link else '' }}" placeholder="https://..."></div>
+    <div class="field"><label>برچسب‌ها (با ویرگول جدا کنید)</label><input class="input" name="tags" value="{{ product.tags if product else '' }}" placeholder="لایسنس,آموزش,پایتون"></div>
+  </div>
+
+  <div class="form-grid-2">
+    <div class="field">
+      <label>آپلود تصویر کاور جدید</label>
+      <input class="input" type="file" name="cover_file" accept="image/*">
+    </div>
+    <div class="field">
+      <label>یا آدرس تصویر کاور</label>
+      <input class="input ltr" name="cover_url" value="{{ product.cover_image if product and product.cover_image else '' }}">
+    </div>
+  </div>
+
+  <div class="flex gap-3 wrap">
+    <label class="check-row"><input type="checkbox" name="is_active" value="1" {% if not product or product.is_active %}checked{% endif %}> محصول فعال (نمایش در فروشگاه)</label>
+    <label class="check-row"><input type="checkbox" name="is_featured" value="1" {% if product and product.is_featured %}checked{% endif %}> نمایش در پیشنهادهای ویژه</label>
+  </div>
+
+  <div><button type="submit" class="btn btn-primary btn-lg">ذخیره محصول</button></div>
+</form>
+
+{% if product %}
+<div class="grid-2 mb-3">
+  <!-- Variants -->
+  <div class="card card-pad">
+    <h2 style="margin:0 0 12px;font-size:17px;">تنوع‌ها / پلن‌ها (اختیاری)</h2>
+    <form method="post" action="/admin/products/{{ product.id }}/variants/add" class="flex-col gap-1 mb-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input class="input" name="name" placeholder="نام پلن (مثلاً اشتراک ۱ ماهه)" required>
+      <div class="form-grid-2">
+        <input class="input ltr" type="number" name="price" placeholder="قیمت (تومان)" required>
+        <input class="input ltr" type="number" name="sale_price" placeholder="تخفیف (اختیاری)">
+      </div>
+      <input class="input ltr" name="delivery_link" placeholder="لینک اختصاصی این پلن (اختیاری)">
+      <button class="btn btn-soft btn-sm">+ افزودن پلن</button>
+    </form>
+    {% for v in product.variants %}
+      <div class="flex justify-between items-center text-sm" style="padding:8px 0;border-top:1px solid var(--border);">
+        <span><strong>{{ v.name }}</strong> — {{ v.effective_price | toman }}</span>
+        <form method="post" action="/admin/variants/{{ v.id }}/delete"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-danger-soft btn-sm">حذف</button></form>
+      </div>
+    {% endfor %}
+  </div>
+
+  <!-- Files -->
+  <div class="card card-pad">
+    <h2 style="margin:0 0 12px;font-size:17px;">فایل‌های دانلودی محصول</h2>
+    <form method="post" action="/admin/products/{{ product.id }}/files/add" enctype="multipart/form-data" class="flex-col gap-1 mb-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input class="input" type="file" name="file" required>
+      <div class="form-grid-2">
+        <input class="input" name="display_name" placeholder="نام نمایشی (اختیاری)">
+        <input class="input ltr" name="version" value="1.0" placeholder="نسخه">
+      </div>
+      {% if product.variants %}
+        <select class="select" name="variant_id">
+          <option value="">برای همه پلن‌ها</option>
+          {% for v in product.variants %}<option value="{{ v.id }}">{{ v.name }}</option>{% endfor %}
+        </select>
+      {% endif %}
+      <button class="btn btn-soft btn-sm">⬆ آپلود فایل</button>
+    </form>
+    {% for pf in product.files %}
+      <div class="flex justify-between items-center text-sm" style="padding:8px 0;border-top:1px solid var(--border);">
+        <div><strong>{{ pf.display_name }}</strong> <span class="text-xs muted">v{{ pf.version }} • {{ pf.file_size | filesize }}</span></div>
+        <form method="post" action="/admin/files/{{ pf.id }}/delete"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-danger-soft btn-sm">حذف</button></form>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- License Keys -->
+<div class="card card-pad">
+  <h2 style="margin:0 0 10px;font-size:17px;">انبار لایسنس‌ها / اکانت‌ها</h2>
+  <form method="post" action="/admin/products/{{ product.id }}/licenses/add" class="flex-col gap-1 mb-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if product.variants %}
+      <select class="select" name="variant_id" style="max-width:280px;">
+        <option value="">کلید عمومی (بدون پلن)</option>
+        {% for v in product.variants %}<option value="{{ v.id }}">مخصوص پلن: {{ v.name }}</option>{% endfor %}
+      </select>
+    {% endif %}
+    <textarea class="textarea mono" name="keys_text" rows="4" placeholder="هر خط یک کلید لایسنس یا اطلاعات اکانت وارد کنید...&#10;KEY-XXXX-1111&#10;user@mail.com : pass123"></textarea>
+    <div><button class="btn btn-primary btn-sm">+ افزودن دسته‌جمعی کلیدها</button></div>
+  </form>
+  {% if licenses %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>مقدار کلید</th><th>وضعیت</th><th>تاریخ</th><th></th></tr></thead>
+        <tbody>
+          {% for lk in licenses %}
+            <tr>
+              <td class="mono text-xs">{{ lk.key_value }}</td>
+              <td><span class="badge badge-{{ 'success' if lk.status == 'available' else ('warning' if lk.status == 'reserved' else 'muted') }}">{{ lk.status }}</span></td>
+              <td class="text-xs muted">{{ (lk.sold_at or lk.created_at) | jalali }}</td>
+              <td>
+                {% if lk.status != 'sold' %}
+                  <form method="post" action="/admin/licenses/{{ lk.id }}/delete"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-danger-soft btn-sm">حذف</button></form>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</div>
+{% else %}
+  <div class="alert alert-info text-sm">پس از ذخیره اولیه محصول، بخش‌های آپلود فایل، تنوع‌ها و انبار لایسنس در همین صفحه باز می‌شوند.</div>
+{% endif %}
+{% endblock %}

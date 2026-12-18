@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}ورود و ثبت‌نام — {{ settings.site_name }}{% endblock %}
+{% block content %}
+<div class="container mt-4" style="max-width:440px;">
+  <div class="card card-pad-lg">
+    <div class="center mb-3">
+      <img src="{{ settings.logo_url or '/static/img/favicon.svg' }}" alt="" style="width:48px;height:48px;margin:0 auto 10px;border-radius:14px;">
+      <h1 style="margin:0;font-size:22px;font-weight:900;">ورود یا ساخت حساب</h1>
+      <p class="text-sm muted mt-1">ساده و سریع — فقط با شماره موبایل یا ایمیل</p>
+    </div>
+
+    <!-- Step 1: Enter phone or email -->
+    <div id="authStep1" class="flex-col gap-2">
+      <div class="field">
+        <label>شماره موبایل یا ایمیل</label>
+        <input id="authIdentifier" class="input ltr" type="text" placeholder="09123456789 یا you@example.com" autofocus onkeydown="if(event.key==='Enter'){event.preventDefault();checkAuthIdentifier();}">
+      </div>
+      <div id="authStepErr" class="alert alert-danger hidden text-sm"></div>
+      <button type="button" class="btn btn-primary btn-lg w-full" onclick="checkAuthIdentifier()">ادامه</button>
+    </div>
+
+    <!-- Step 2A: Login -->
+    <form id="authLoginForm" method="post" action="/auth/login" class="flex-col gap-2 hidden">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <input type="hidden" id="loginIdHidden" name="identifier">
+      <div class="alert alert-info text-sm justify-between">
+        <span>خوش برگشتید: <strong id="loginIdDisplay" class="ltr"></strong></span>
+        <button type="button" class="btn-ghost btn-sm" onclick="resetAuthStep()">تغییر</button>
+      </div>
+      <div class="field">
+        <label>رمز عبور</label>
+        <input id="loginPassInput" class="input ltr" type="password" name="password" required minlength="4" placeholder="رمز عبور خود را وارد کنید">
+      </div>
+      <label class="check-row"><input type="checkbox" name="remember" value="1" checked> مرا به خاطر بسپار</label>
+      <button type="submit" class="btn btn-primary btn-lg w-full">ورود به حساب</button>
+    </form>
+
+    <!-- Step 2B: Register -->
+    <form id="authRegisterForm" method="post" action="/auth/register" class="flex-col gap-2 hidden">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <input type="hidden" id="regIdHidden" name="identifier">
+      <div class="alert alert-success text-sm justify-between">
+        <span>حساب جدید برای: <strong id="regIdDisplay" class="ltr"></strong></span>
+        <button type="button" class="btn-ghost btn-sm" onclick="resetAuthStep()">تغییر</button>
+      </div>
+      <div class="field">
+        <label>نام و نام خانوادگی</label>
+        <input id="regNameInput" class="input" type="text" name="name" required minlength="2" placeholder="مثلاً علی رضایی">
+      </div>
+      <div class="field">
+        <label>رمز عبور دلخواه (حداقل ۶ کاراکتر)</label>
+        <input class="input ltr" type="password" name="password" required minlength="6" placeholder="حداقل ۶ کاراکتر">
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg w-full">ساخت حساب و ورود</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

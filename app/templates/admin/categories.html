@@ -1,0 +1,49 @@
+{% extends "admin/base.html" %}
+{% block heading %}مدیریت دسته‌بندی‌ها{% endblock %}
+{% block content %}
+<div class="grid-2">
+  <div class="card card-pad">
+    <h2 style="margin:0 0 12px;font-size:17px;">افزودن دسته‌بندی جدید</h2>
+    <form method="post" action="/admin/categories/save" class="flex-col gap-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field"><label>نام دسته *</label><input class="input" name="name" required></div>
+      <div class="field"><label>نامک (اختیاری)</label><input class="input ltr" name="slug"></div>
+      <div class="form-grid-3">
+        <div class="field">
+          <label>آیکون</label>
+          <select class="select" name="icon">
+            <option value="key">🔑 کلید/لایسنس</option>
+            <option value="palette">🎨 طراحی</option>
+            <option value="book">📚 کتاب/دوره</option>
+            <option value="code">💻 کد/ابزار</option>
+            <option value="video">🎬 ویدیو</option>
+            <option value="music">🎵 صدا</option>
+            <option value="layers">📦 عمومی</option>
+          </select>
+        </div>
+        <div class="field"><label>رنگ</label><input class="input" type="color" name="color" value="#4f46e5" style="height:42px;padding:4px;"></div>
+        <div class="field"><label>ترتیب</label><input class="input ltr" type="number" name="sort_order" value="0"></div>
+      </div>
+      <div class="field"><label>توضیح کوتاه</label><input class="input" name="description"></div>
+      <button class="btn btn-primary">ذخیره دسته‌بندی</button>
+    </form>
+  </div>
+  <div class="card card-pad">
+    <h2 style="margin:0 0 12px;font-size:17px;">لیست دسته‌بندی‌ها</h2>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>نام</th><th>محصولات</th><th></th></tr></thead>
+        <tbody>
+          {% for c in all_categories %}
+            <tr>
+              <td><span style="display:inline-block;width:12px;height:12px;border-radius:4px;background:{{ c.color }};margin-left:6px;"></span><strong>{{ c.name }}</strong> <span class="text-xs muted">({{ c.slug }})</span></td>
+              <td>{{ counts.get(c.id, 0) }}</td>
+              <td><form method="post" action="/admin/categories/{{ c.id }}/delete" onsubmit="return confirm('حذف شود؟');"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-danger-soft btn-sm">حذف</button></form></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

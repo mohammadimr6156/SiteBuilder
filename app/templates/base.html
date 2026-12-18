@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ settings.site_name }} — {{ settings.site_tagline }}{% endblock %}</title>
+  <meta name="description" content="{% block meta_desc %}{{ settings.site_description }}{% endblock %}">
+  <link rel="icon" href="{{ settings.logo_url or '/static/img/favicon.svg' }}">
+  <link rel="stylesheet" href="/static/css/style.css?v={{ app_version }}">
+  <style>:root { --accent: {{ settings.accent_color or '#4f46e5' }}; }</style>
+  <script>
+    (function(){
+      var t = localStorage.getItem('sb_theme');
+      if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+      else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.setAttribute('data-theme', 'dark');
+    })();
+  </script>
+</head>
+<body class="storefront-body" {% if clear_cart %}data-clear-cart="1"{% endif %}>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="flex items-center gap-1">
+        <button class="btn-icon mobile-only" onclick="openMobileMenu()" aria-label="منو">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <a href="/" class="brand">
+          <img class="brand-logo" src="{{ settings.logo_url or '/static/img/favicon.svg' }}" alt="{{ settings.site_name }}">
+          <span>{{ settings.site_name }}</span>
+        </a>
+      </div>
+
+      <nav class="nav-links" aria-label="ناوبری اصلی">
+        <a href="/" class="nav-link {% if active_nav == 'home' %}active{% endif %}">خانه</a>
+        <a href="/shop" class="nav-link {% if active_nav == 'shop' %}active{% endif %}">فروشگاه</a>
+        <a href="/shop?sale=1" class="nav-link">تخفیف‌ها</a>
+        <a href="/contact" class="nav-link {% if active_nav == 'contact' %}active{% endif %}">پشتیبانی</a>
+      </nav>
+
+      <div class="search-box">
+        <span class="search-ico">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        </span>
+        <form action="/shop" method="get">
+          <input id="liveSearchInput" type="search" name="q" placeholder="جستجوی محصول، لایسنس، قالب..." autocomplete="off" value="{{ filters.q if filters is defined else '' }}">
+        </form>
+        <div id="liveSearchDrop" class="search-dropdown hidden"></div>
+      </div>
+
+      <div class="header-actions">
+        <button class="btn-icon" onclick="toggleTheme()" title="تغییر تم روشن/تاریک" aria-label="تغییر تم">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+        <button class="btn-icon" onclick="openCartDrawer()" title="سبد خرید" aria-label="سبد خرید">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 1.9-1.5L21 8H6"/></svg>
+          <span class="cart-badge hidden" data-cart-count>0</span>
+        </button>
+        {% if user %}
+          {% if user.is_admin %}
+            <a href="/admin" class="btn btn-soft btn-sm desktop-only">
+              پنل مدیریت
+              {% if pending_orders_count > 0 %}<span class="badge badge-danger" style="padding:1px 6px;">{{ pending_orders_count }}</span>{% endif %}
+            </a>
+          {% endif %}
+          <a href="/account" class="btn btn-outline btn-sm desktop-only">{{ user.name }}</a>
+        {% else %}
+          <a href="/auth" class="btn btn-primary btn-sm">ورود / ثبت‌نام</a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  {% if not has_admin %}
+    <div style="background:var(--warning-soft);border-bottom:1px solid var(--border);padding:8px 0;">
+      <div class="container flex items-center justify-between wrap gap-1 text-sm">
+        <span>هنوز حساب مدیر فروشگاه ساخته نشده است. اولین حسابی که ثبت‌نام کنید به‌طور خودکار <strong>مدیر (Admin)</strong> خواهد شد.</span>
+        <a href="/auth" class="btn btn-sm btn-primary">ساخت حساب مدیر</a>
+      </div>
+    </div>
+  {% endif %}
+
+  <main class="site-main">
+    {% if flash_msg or flash_err %}
+      <div class="container mt-2">
+        {% if flash_msg %}<div class="alert alert-success">{{ flash_msg }}</div>{% endif %}
+        {% if flash_err %}<div class="alert alert-danger">{{ flash_err }}</div>{% endif %}
+      </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a href="/" class="brand mb-2">
+            <img class="brand-logo" src="{{ settings.logo_url or '/static/img/favicon.svg' }}" alt="">
+            <span>{{ settings.site_name }}</span>
+          </a>
+          <p class="text-sm text-2" style="max-width:340px;">{{ settings.site_description }}</p>
+          <div class="flex gap-1 mt-2 wrap">
+            {% if settings.contact_telegram %}<a href="{{ settings.contact_telegram }}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">تلگرام</a>{% endif %}
+            {% if settings.contact_instagram %}<a href="{{ settings.contact_instagram }}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">اینستاگرام</a>{% endif %}
+          </div>
+        </div>
+        <div>
+          <h4 class="footer-title">دسترسی سریع</h4>
+          <ul class="footer-links">
+            <li><a href="/">صفحه اصلی</a></li>
+            <li><a href="/shop">همه محصولات</a></li>
+            <li><a href="/shop?sale=1">تخفیف‌های ویژه</a></li>
+            <li><a href="/account">سفارش‌ها و دانلودها</a></li>
+            <li><a href="/contact">تماس و پشتیبانی</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="footer-title">دسته‌بندی‌ها</h4>
+          <ul class="footer-links">
+            {% for c in categories[:6] %}
+              <li><a href="/shop?category={{ c.slug }}">{{ c.name }}</a></li>
+            {% endfor %}
+          </ul>
+        </div>
+        <div>
+          <h4 class="footer-title">ارتباط و اعتماد</h4>
+          <ul class="footer-links">
+            {% if settings.contact_email %}<li class="ltr" style="text-align:right;">{{ settings.contact_email }}</li>{% endif %}
+            {% if settings.contact_support_hours %}<li>ساعت پاسخگویی: {{ settings.contact_support_hours }}</li>{% endif %}
+          </ul>
+          {% if settings.enamad_html %}
+            <div class="mt-2">{{ settings.enamad_html | safe }}</div>
+          {% endif %}
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>{{ settings.footer_text }}</span>
+        <span>قدرت‌گرفته از <a href="https://github.com/mohammadimr6156/SiteBuilder" target="_blank" rel="noopener" class="fw-600">SiteBuilder</a> {{ app_version }}</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-nav" aria-label="منوی پایین">
+    <a href="/" class="{% if active_nav == 'home' %}active{% endif %}">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>
+      <span>خانه</span>
+    </a>
+    <a href="/shop" class="{% if active_nav == 'shop' %}active{% endif %}">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      <span>فروشگاه</span>
+    </a>
+    <button onclick="openCartDrawer()" class="{% if active_nav == 'cart' %}active{% endif %}">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 1.9-1.5L21 8H6"/></svg>
+      <span class="cart-badge hidden" style="top:6px;left:18px;" data-cart-count>0</span>
+      <span>سبد خرید</span>
+    </button>
+    <a href="/account?tab=downloads" class="{% if active_nav == 'orders' %}active{% endif %}">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>
+      <span>دانلودها</span>
+    </a>
+    <a href="{{ '/account' if user else '/auth' }}" class="{% if active_nav == 'account' %}active{% endif %}">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+      <span>{{ 'حساب من' if user else 'ورود' }}</span>
+    </a>
+  </nav>
+
+  <!-- Backdrop -->
+  <div id="backdrop" class="backdrop" onclick="closeAllDrawers()"></div>
+
+  <!-- Cart Drawer -->
+  <aside id="cartDrawer" class="drawer" aria-label="سبد خرید">
+    <div class="drawer-head">
+      <strong class="text-lg">سبد خرید</strong>
+      <button class="btn-icon" onclick="closeAllDrawers()" aria-label="بستن">×</button>
+    </div>
+    <div id="cartDrawerBody" class="drawer-body"></div>
+    <div id="cartDrawerFoot" class="drawer-foot hidden">
+      <div class="flex justify-between items-center mb-2">
+        <span class="text-2 fw-600">جمع کل:</span>
+        <strong id="cartDrawerTotal" class="text-lg">۰ تومان</strong>
+      </div>
+      <a href="/checkout" class="btn btn-primary w-full btn-lg">ادامه و تسویه حساب</a>
+    </div>
+  </aside>
+
+  <!-- Mobile Menu Drawer -->
+  <aside id="mobileDrawer" class="drawer drawer-right" aria-label="منو موبایل">
+    <div class="drawer-head">
+      <strong class="text-lg">{{ settings.site_name }}</strong>
+      <button class="btn-icon" onclick="closeAllDrawers()" aria-label="بستن">×</button>
+    </div>
+    <div class="drawer-body flex-col gap-1">
+      <form action="/shop" method="get" class="mb-2">
+        <input class="input" type="search" name="q" placeholder="جستجوی محصول...">
+      </form>
+      <a href="/" class="admin-link">خانه</a>
+      <a href="/shop" class="admin-link">همه محصولات</a>
+      <a href="/shop?sale=1" class="admin-link">تخفیف‌های ویژه</a>
+      <a href="/contact" class="admin-link">پشتیبانی و تماس</a>
+      {% if user %}
+        <hr style="border:none;border-top:1px solid var(--border);margin:8px 0;">
+        {% if user.is_admin %}<a href="/admin" class="admin-link">پنل مدیریت</a>{% endif %}
+        <a href="/account" class="admin-link">حساب کاربری ({{ user.name }})</a>
+        <a href="/auth/logout" class="admin-link" style="color:var(--danger);">خروج از حساب</a>
+      {% endif %}
+      <hr style="border:none;border-top:1px solid var(--border);margin:8px 0;">
+      <div class="text-xs muted fw-700" style="padding:4px 12px;">دسته‌بندی‌ها</div>
+      {% for c in categories %}
+        <a href="/shop?category={{ c.slug }}" class="admin-link">{{ c.name }}</a>
+      {% endfor %}
+    </div>
+  </aside>
+
+  <script src="/static/js/app.js?v={{ app_version }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

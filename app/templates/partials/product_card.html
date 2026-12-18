@@ -1,0 +1,49 @@
+{% set stock = stocks.get(p.id) if stocks is defined else None %}
+{% set out_of_stock = (stock is not none and stock <= 0) %}
+{% set active_vars = p.variants | selectattr('is_active') | list %}
+{% set display_price = active_vars[0].effective_price if active_vars else p.effective_price %}
+<article class="product-card">
+  <div class="product-thumb">
+    <a href="/product/{{ p.slug }}">
+      <img src="{{ p.cover_image or '/static/img/cover-default.svg' }}" alt="{{ p.title }}" loading="lazy">
+    </a>
+    <div class="product-badges">
+      <span class="pill-dark">{{ p.product_type | ptype }}</span>
+      {% if p.discount_percent > 0 %}
+        <span class="pill-sale">{{ p.discount_percent }}٪</span>
+      {% endif %}
+      {% if out_of_stock %}
+        <span class="pill-dark" style="background:rgba(220,38,38,0.88);">ناموجود</span>
+      {% endif %}
+    </div>
+    <button type="button" class="wish-btn {% if p.id in wishlist_ids %}active{% endif %}" onclick="toggleWishlist({{ p.id }}, this)" title="علاقه‌مندی‌ها" aria-label="افزودن به علاقه‌مندی">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+    </button>
+  </div>
+  <div class="product-body">
+    {% if p.category %}
+      <a href="/shop?category={{ p.category.slug }}" class="text-xs muted fw-600">{{ p.category.name }}</a>
+    {% endif %}
+    <h3 class="product-title"><a href="/product/{{ p.slug }}">{{ p.title }}</a></h3>
+    {% if p.short_description %}
+      <p class="product-desc">{{ p.short_description }}</p>
+    {% endif %}
+    <div class="product-foot">
+      <div>
+        {% if active_vars %}
+          <span class="text-xs muted">شروع از</span>
+        {% elif p.discount_percent > 0 %}
+          <span class="price-old">{{ p.price | toman(false) }}</span>
+        {% endif %}
+        <span class="price-now">{{ display_price | toman }}</span>
+      </div>
+      {% if out_of_stock %}
+        <a href="/product/{{ p.slug }}" class="btn btn-outline btn-sm">جزئیات</a>
+      {% elif active_vars | length > 1 %}
+        <a href="/product/{{ p.slug }}" class="btn btn-soft btn-sm">انتخاب نسخه</a>
+      {% else %}
+        <button type="button" class="btn btn-primary btn-sm" onclick="addToCart({{ p.id }}, {{ active_vars[0].id if active_vars else 'null' }}, 1)">افزودن</button>
+      {% endif %}
+    </div>
+  </div>
+</article>

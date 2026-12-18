@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}تسویه حساب — {{ settings.site_name }}{% endblock %}
+{% block content %}
+<div class="container mt-3">
+  <h1 class="section-title mb-2">سبد خرید و تسویه حساب</h1>
+
+  <div class="pdp-grid">
+    <div class="card card-pad">
+      <div id="checkoutItems">
+        <div class="center muted" style="padding:36px;">در حال بارگذاری سبد خرید...</div>
+      </div>
+    </div>
+
+    <div class="card card-pad-lg flex-col gap-2">
+      <h2 style="margin:0;font-size:18px;">خلاصه سفارش</h2>
+
+      <div class="field">
+        <label>کد تخفیف دارید؟</label>
+        <div class="flex gap-1">
+          <input id="couponInput" class="input ltr" type="text" placeholder="مثلاً WELCOME10">
+          <button type="button" class="btn btn-outline" onclick="refreshCheckout()">اعمال</button>
+        </div>
+        <div id="couponMsg"></div>
+      </div>
+
+      <div style="border-top:1px solid var(--border);padding-top:14px;display:flex;flex-direction:column;gap:8px;">
+        <div class="flex justify-between text-sm text-2">
+          <span>جمع محصولات:</span>
+          <strong id="coSubtotal">۰ تومان</strong>
+        </div>
+        <div id="coDiscountRow" class="flex justify-between text-sm hidden" style="color:var(--success);">
+          <span>تخفیف:</span>
+          <strong id="coDiscount">۰ تومان</strong>
+        </div>
+        <div class="flex justify-between text-lg fw-800" style="border-top:1px solid var(--border);padding-top:10px;margin-top:4px;">
+          <span>مبلغ نهایی:</span>
+          <span id="coTotal" style="color:var(--accent);">۰ تومان</span>
+        </div>
+      </div>
+
+      <div class="alert alert-info text-xs">
+        در مرحله بعد، شماره کارت و یک <strong>مبلغ یکتا</strong> (چند تومان اضافه جهت تشخیص خودکار واریز شما از طریق پیامک بانکی) نمایش داده می‌شود.
+      </div>
+
+      {% if user %}
+        <form method="post" action="/checkout/create" class="flex-col gap-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" id="cartHidden" name="cart_json" value="[]">
+          <input type="hidden" id="couponHidden" name="coupon_code" value="">
+          <div class="field">
+            <label>یادداشت سفارش (اختیاری)</label>
+            <input class="input" type="text" name="customer_note" placeholder="توضیحی برای مدیر فروشگاه...">
+          </div>
+          <button id="coSubmitBtn" type="submit" class="btn btn-primary btn-lg w-full">ثبت سفارش و دریافت اطلاعات واریز</button>
+        </form>
+      {% else %}
+        <div class="alert alert-warning text-sm">برای تکمیل خرید و ذخیره دائمی دانلودها/لایسنس‌ها در حساب شما، ابتدا وارد شوید.</div>
+        <a href="/auth?next=/checkout" class="btn btn-primary btn-lg w-full">ورود / ثبت‌نام سریع</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}تماس و پشتیبانی — {{ settings.site_name }}{% endblock %}
+{% block content %}
+<div class="container mt-3" style="max-width:860px;">
+  <h1 class="section-title mb-2">پشتیبانی و تماس با ما</h1>
+  <div class="grid-2">
+    <div class="card card-pad-lg">
+      <h2 style="margin:0 0 14px;font-size:18px;">ارسال پیام</h2>
+      <form method="post" action="/contact" class="flex-col gap-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field"><label>نام شما</label><input class="input" name="name" value="{{ user.name if user else '' }}" required></div>
+        <div class="field"><label>موبایل یا ایمیل</label><input class="input ltr" name="contact" value="{{ user.identifier if user else '' }}" required></div>
+        <div class="field"><label>موضوع</label><input class="input" name="subject" placeholder="مثلاً پیگیری سفارش یا سوال قبل از خرید"></div>
+        <div class="field"><label>متن پیام</label><textarea class="textarea" name="message" rows="4" required></textarea></div>
+        <button type="submit" class="btn btn-primary">ارسال پیام</button>
+      </form>
+    </div>
+    <div class="card card-pad-lg flex-col gap-2">
+      <h2 style="margin:0;font-size:18px;">راه‌های ارتباطی</h2>
+      <p class="text-sm text-2">در صورت هرگونه سوال درباره محصولات، پرداخت کارت‌به‌کارت یا دانلود فایل‌ها با ما در ارتباط باشید.</p>
+      {% if settings.contact_email %}<div class="text-sm"><strong>ایمیل:</strong> <span class="ltr">{{ settings.contact_email }}</span></div>{% endif %}
+      {% if settings.contact_support_hours %}<div class="text-sm"><strong>ساعات پاسخگویی:</strong> {{ settings.contact_support_hours }}</div>{% endif %}
+      <div class="flex gap-1 wrap mt-1">
+        {% if settings.contact_telegram %}<a href="{{ settings.contact_telegram }}" target="_blank" rel="noopener" class="btn btn-soft">تلگرام پشتیبانی</a>{% endif %}
+        {% if settings.contact_instagram %}<a href="{{ settings.contact_instagram }}" target="_blank" rel="noopener" class="btn btn-outline">اینستاگرام</a>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

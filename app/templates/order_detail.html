@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+{% block title %}سفارش {{ order.code }} — {{ settings.site_name }}{% endblock %}
+{% block content %}
+<div class="container mt-3" style="max-width:920px;" id="orderTracker" data-code="{{ order.code }}" data-status="{{ order.status }}" data-remaining="{{ remaining_seconds }}">
+  <div class="flex items-center justify-between wrap gap-2 mb-3">
+    <div>
+      <h1 class="section-title">سفارش <span class="mono">{{ order.code }}</span></h1>
+      <div class="text-sm muted">ثبت‌شده در {{ order.created_at | jalali }}</div>
+    </div>
+    <span class="badge badge-{{ order.status | status_badge }}" style="font-size:14px;padding:6px 14px;">{{ order.status | status_label }}</span>
+  </div>
+
+  <!-- Stepper -->
+  <div class="stepper mb-3">
+    <div class="step done"><span>✓</span> ۱. ثبت سفارش</div>
+    <div class="step {{ 'done' if order.status == 'completed' else ('active' if order.status in ('pending_payment','awaiting_verification') else '') }}">
+      <span>{{ '✓' if order.status == 'completed' else '۲' }}</span> ۲. واریز و تایید پیامکی
+    </div>
+    <div class="step {{ 'done' if order.status == 'completed' else '' }}">
+      <span>{{ '✓' if order.status == 'completed' else '۳' }}</span> ۳. تحویل آنی محصول
+    </div>
+  </div>
+
+  {% if order.status == 'completed' %}
+    <!-- COMPLETED / DELIVERY -->
+    <div class="card card-pad-lg mb-3" style="border-color:var(--success);">
+      <div class="flex items-center gap-2 mb-2">
+        <div style="width:48px;height:48px;border-radius:14px;background:var(--success-soft);color:var(--success);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:900;">✓</div>
+        <div>
+          <h2 style="margin:0;color:var(--success);font-size:20px;">پرداخت تایید شد! محصولات شما آماده است</h2>
+          <div class="text-sm muted">
+            {% if order.verified_by == 'sms' %}تایید خودکار از طریق پیامک بانکی{% elif order.verified_by == 'free' %}سفارش رایگان{% else %}تایید شده توسط مدیر فروشگاه{% endif %}
+            {% if order.paid_at %} • {{ order.paid_at | jalali }}{% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="flex-col gap-2 mt-3">
+        {% for item in order.items %}
+          <div style="padding:18px;border-radius:14px;background:var(--bg);border:1px solid var(--border);">
+            <div class="flex justify-between items-center wrap gap-1 mb-2">
+              <strong class="text-lg">{{ item.title_snapshot }}{% if item.variant_snapshot %} <span class="badge badge-primary">{{ item.variant_snapshot }}</span>{% endif %}</strong>
+              <span class="badge badge-muted">{{ item.product_type | ptype }}</span>
+            </div>
+
+            {% if item.licenses %}
+              <div class="text-xs fw-700 muted mb-1">کلید(های) لایسنس / اکانت اختصاصی شما:</div>
+              <div class="flex-col gap-1 mb-2">
+                {% for lk in item.licenses %}
+                  <div class="license-box">
+                    <span>{{ lk.key_value }}</span>
+                    <button type="button" class="btn btn-soft btn-sm" onclick="copyText({{ lk.key_value | tojson }}, 'کد لایسنس کپی شد!')">کپی</button>
+                  </div>
+                {% endfor %}
+              </div>
+            {% endif %}
+
+            {% if item.product and item.product.files %}
+              <div class="text-xs fw-700 muted mb-1">فایل‌های دانلودی:</div>
+              <div class="flex-col gap-1 mb-2">
+                {% for pf in item.product.files %}
+                  {% if not pf.variant_id or pf.variant_id == item.variant_id %}
+                    <div class="flex items-center justify-between wrap gap-1" style="padding:10px 14px;background:var(--bg-elev);border:1px solid var(--border);border-radius:10px;">
+                      <div>
+                        <div class="fw-600 text-sm">{{ pf.display_name }}</div>
+                        <div class="text-xs muted">نسخه {{ pf.version }} • {{ pf.file_size | filesize }}</div>
+                      </div>
+                      <a href="/downloads/{{ item.id }}/{{ pf.id }}" class="btn btn-success btn-sm">دانلود فایل</a>
+                    </div>
+                  {% endif %}
+                {% endfor %}
+              </div>
+            {% endif %}
+
+            {% set link_url = (item.variant.delivery_link if item.variant and item.variant.delivery_link else (item.product.delivery_link if item.product else None)) %}
+            {% if link_url %}
+              <div class="mt-2">
+                <a href="{{ link_url }}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">ورود به لینک اختصاصی محصول ↗</a>
+              </div>
+            {% endif %}
+
+            {% if item.product and item.product.delivery_note %}
+              <div class="alert alert-info text-xs mt-2">{{ item.product.delivery_note }}</div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+  {% elif order.status in ('pending_payment', 'awaiting_verification', 'rejected') %}
+    {% if order.status == 'awaiting_verification' %}
+      <div class="card card-pad-lg center mb-3" style="border-color:var(--info);">
+        <div class="flex items-center justify-center gap-1 mb-1">
+          <span class="pulse-dot"></span>
+          <strong style="color:var(--info);font-size:18px;">در انتظار تایید تراکنش...</strong>
+        </div>
+        <p class="text-2 text-sm" style="max-width:560px;margin:6px auto 0;">
+          این صفحه به‌صورت خودکار هر چند ثانیه وضعیت را بررسی می‌کند. به‌محض دریافت پیامک بانکی واریز مبلغ
+          <strong class="tnum">{{ order.payable_amount | toman }}</strong> (یا تایید دستی مدیر)، صفحه به‌طور خودکار باز شده و فایل‌ها/لایسنس‌ها نمایش داده می‌شوند.
+        </p>
+        <div class="text-xs muted mt-2">اگر تا چند دقیقه تایید نشد یا مبلغ متفاوتی واریز کردید، می‌توانید از فرم زیر تصویر فیش خود را آپلود کنید.</div>
+      </div>
+    {% elif order.status == 'rejected' %}
+      <div class="alert alert-danger mb-3">
+        <div>
+          <strong>پرداخت این سفارش رد شده است.</strong>
+          {% if order.rejection_reason %}<div class="text-sm mt-1">علت: {{ order.rejection_reason }}</div>{% endif %}
+          <div class="text-xs mt-1">در صورت رفع مشکل یا ارسال فیش صحیح، می‌توانید مجدداً از فرم زیر فیش را بارگذاری کنید.</div>
+        </div>
+      </div>
+    {% endif %}
+
+    <!-- Card to Card Info -->
+    <div class="grid-2 mb-3">
+      <div class="card card-pad-lg flex-col gap-2">
+        <div class="flex items-center justify-between">
+          <h2 style="margin:0;font-size:17px;">اطلاعات کارت مقصد</h2>
+          {% if order.status == 'pending_payment' and remaining_seconds > 0 %}
+            <span class="badge badge-warning">مهلت: <span id="orderCountdown" class="mono">{{ '%02d:%02d' % (remaining_seconds // 60, remaining_seconds % 60) }}</span></span>
+          {% endif %}
+        </div>
+
+        <div class="bank-card-ui">
+          <div class="flex justify-between items-center text-sm" style="opacity:0.9;">
+            <span>{{ order.bank_name_snapshot or 'کارت بانکی' }}</span>
+            <span>شتاب</span>
+          </div>
+          <div class="bank-card-num">{{ order.card_number_snapshot | card }}</div>
+          <div class="flex justify-between items-center text-sm">
+            <span>به نام: <strong>{{ order.card_holder_snapshot }}</strong></span>
+            <button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.2);color:#fff;border:1px solid rgba(255,255,255,0.35);" onclick="copyText('{{ order.card_number_snapshot }}', 'شماره کارت کپی شد!')">کپی کارت</button>
+          </div>
+        </div>
+
+        {% if order.sheba_snapshot %}
+          <div class="license-box text-xs">
+            <span>{{ order.sheba_snapshot }}</span>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="copyText('{{ order.sheba_snapshot }}', 'شماره شبا کپی شد!')">کپی شبا</button>
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="card card-pad-lg flex-col gap-2 justify-between">
+        <div>
+          <h2 style="margin:0 0 12px;font-size:17px;">مبلغ دقیق قابل واریز (یکتا)</h2>
+          <div class="payable-box">
+            <div class="payable-amount tnum">{{ order.payable_amount | toman }}</div>
+            <div class="text-xs muted mt-1">معادل <strong class="tnum">{{ (order.payable_amount * 10) | num }} ریال</strong></div>
+            <button type="button" class="btn btn-primary btn-sm mt-2" onclick="copyText('{{ order.payable_amount }}', 'مبلغ دقیق (تومان) کپی شد!')">کپی عدد {{ order.payable_amount }}</button>
+          </div>
+          <div class="alert alert-warning text-xs mt-2">
+            <strong>مهم:</strong> قیمت سفارش {{ order.total_amount | toman }} است و عدد یکتای <strong>+{{ order.unique_offset | num }} تومان</strong> برای تشخیص خودکار واریز شما اضافه شده است. لطفاً <strong>دقیقاً {{ order.payable_amount | toman }}</strong> واریز کنید تا سیستم بلافاصله سفارش را تایید کند.
+          </div>
+        </div>
+
+        {% if order.status == 'pending_payment' %}
+          <form method="post" action="/orders/{{ order.code }}/mark-paid" class="mt-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="btn btn-success btn-lg w-full">✓ پرداخت کردم — بررسی و تایید</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Receipt Upload -->
+    <div class="card card-pad-lg mb-3">
+      <h2 style="margin:0 0 6px;font-size:17px;">آپلود فیش واریزی (اختیاری / جهت پیگیری)</h2>
+      <p class="text-xs muted mb-2">اگر واریز انجام شده و پس از چند دقیقه تایید خودکار صورت نگرفت، تصویر فیش را ارسال کنید تا مدیر به‌سرعت بررسی کند.</p>
+
+      {% if order.receipt_image %}
+        <div class="alert alert-success text-sm mb-2 justify-between wrap">
+          <span>فیش واریزی قبلاً بارگذاری شده است.</span>
+          <a href="/media/receipts/{{ order.code }}" target="_blank" class="btn btn-outline btn-sm">مشاهده فیش ↗</a>
+        </div>
+      {% endif %}
+
+      <form method="post" action="/orders/{{ order.code }}/receipt" enctype="multipart/form-data" class="flex-col gap-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-grid-3">
+          <div class="field">
+            <label>تصویر فیش (JPG/PNG/WebP)</label>
+            <input class="input" type="file" name="receipt" accept="image/jpeg,image/png,image/webp">
+          </div>
+          <div class="field">
+            <label>۴ رقم آخر کارت مبدأ</label>
+            <input class="input ltr" type="text" name="payer_card_last4" maxlength="4" value="{{ order.payer_card_last4 }}" placeholder="مثلاً 1234">
+          </div>
+          <div class="field">
+            <label>شماره پیگیری / ارجاع</label>
+            <input class="input ltr" type="text" name="tracking_code" value="{{ order.tracking_code }}" placeholder="اختیاری">
+          </div>
+        </div>
+        <div class="field">
+          <label>توضیحات تکمیلی (اختیاری)</label>
+          <input class="input" type="text" name="customer_note" value="{{ order.customer_note }}" placeholder="مثلاً زمان دقیق واریز یا نام واریزکننده...">
+        </div>
+        <div>
+          <button type="submit" class="btn btn-soft">ارسال فیش و اطلاعات پیگیری</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="flex justify-between items-center wrap gap-1 mb-3">
+      <a href="/account" class="btn btn-outline btn-sm">بازگشت به سفارش‌های من</a>
+      <form method="post" action="/orders/{{ order.code }}/cancel" onsubmit="return confirm('آیا از لغو این سفارش مطمئن هستید؟');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-danger-soft btn-sm">لغو سفارش</button>
+      </form>
+    </div>
+
+  {% elif order.status == 'expired' %}
+    <div class="card card-pad-lg center mb-3">
+      <h2 style="margin:0 0 8px;">مهلت پرداخت این سفارش به پایان رسیده است</h2>
+      <p class="text-2 text-sm">اگر هنوز واریز نکرده‌اید، با کلیک روی دکمه زیر می‌توانید مهلت پرداخت را تمدید و مبلغ یکتای جدید دریافت کنید.</p>
+      <form method="post" action="/orders/{{ order.code }}/extend" class="mt-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-primary btn-lg">تمدید مهلت و دریافت مبلغ جدید</button>
+      </form>
+    </div>
+  {% else %}
+    <div class="card card-pad-lg center mb-3">
+      <h2 style="margin:0;">این سفارش لغو شده است</h2>
+      <a href="/shop" class="btn btn-soft mt-2">بازگشت به فروشگاه</a>
+    </div>
+  {% endif %}
+
+  <!-- Items summary -->
+  <div class="card card-pad">
+    <h3 style="margin:0 0 12px;font-size:16px;">اقلام سفارش</h3>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>محصول</th><th>تعداد</th><th>قیمت واحد</th><th>جمع</th></tr></thead>
+        <tbody>
+          {% for it in order.items %}
+            <tr>
+              <td>{{ it.title_snapshot }}{% if it.variant_snapshot %} <span class="text-xs muted">({{ it.variant_snapshot }})</span>{% endif %}</td>
+              <td>{{ it.quantity }}</td>
+              <td>{{ it.unit_price | toman }}</td>
+              <td class="fw-700">{{ it.line_total | toman }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="flex-col gap-1 mt-2 text-sm" style="max-width:300px;margin-right:auto;">
+      <div class="flex justify-between"><span class="muted">جمع کل:</span><span>{{ order.subtotal | toman }}</span></div>
+      {% if order.discount_amount > 0 %}
+        <div class="flex justify-between" style="color:var(--success);"><span>تخفیف ({{ order.coupon_code }}):</span><span>− {{ order.discount_amount | toman }}</span></div>
+      {% endif %}
+      {% if order.unique_offset > 0 %}
+        <div class="flex justify-between muted"><span>عدد یکتای شناسایی:</span><span>+ {{ order.unique_offset | num }} تومان</span></div>
+      {% endif %}
+      <div class="flex justify-between fw-800" style="border-top:1px solid var(--border);padding-top:6px;">
+        <span>مبلغ قابل پرداخت:</span><span>{{ order.payable_amount | toman }}</span>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

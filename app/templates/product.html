@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block title %}{{ product.meta_title or product.title }} — {{ settings.site_name }}{% endblock %}
+{% block meta_desc %}{{ product.meta_description or product.short_description or settings.site_description }}{% endblock %}
+{% block content %}
+<div class="container mt-3">
+  <div class="text-sm muted mb-2">
+    <a href="/">خانه</a> / <a href="/shop">فروشگاه</a>
+    {% if product.category %} / <a href="/shop?category={{ product.category.slug }}">{{ product.category.name }}</a>{% endif %}
+    / <span>{{ product.title }}</span>
+  </div>
+
+  <div class="pdp-grid">
+    <div>
+      <div class="pdp-cover">
+        <img src="{{ product.cover_image or '/static/img/cover-default.svg' }}" alt="{{ product.title }}">
+      </div>
+      {% if product.features %}
+        <div class="card card-pad mt-2">
+          <h3 style="margin:0 0 12px;font-size:16px;">ویژگی‌های کلیدی</h3>
+          <ul class="feature-list">
+            {% for f in product.features %}
+              <li><span style="color:var(--success);font-weight:900;">✓</span> {{ f }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="card card-pad-lg flex-col gap-2">
+      <div class="flex items-center justify-between wrap gap-1">
+        <div class="flex gap-1 wrap">
+          <span class="badge badge-primary">{{ product.product_type | ptype }}</span>
+          {% if product.is_featured %}<span class="badge badge-warning">ویژه</span>{% endif %}
+          {% if product.discount_percent > 0 %}<span class="badge badge-danger">{{ product.discount_percent }}٪ تخفیف</span>{% endif %}
+        </div>
+        <button type="button" class="btn btn-outline btn-sm {% if product.id in wishlist_ids %}active{% endif %}" onclick="toggleWishlist({{ product.id }}, this)">♡ علاقه‌مندی</button>
+      </div>
+
+      <h1 style="margin:0;font-size:26px;font-weight:900;line-height:1.35;">{{ product.title }}</h1>
+      {% if product.short_description %}
+        <p class="text-2" style="margin:0;">{{ product.short_description }}</p>
+      {% endif %}
+
+      <div class="flex gap-2 text-sm muted wrap">
+        <span>فروش: <strong>{{ product.sales_count | num }}</strong></span>
+        <span>بازدید: <strong>{{ product.views_count | num }}</strong></span>
+        {% if reviews %}<span>امتیاز: <strong>{{ avg_rating }}</strong> از ۵ ({{ reviews | length }})</span>{% endif %}
+      </div>
+
+      {% if active_variants %}
+        <div class="mt-1">
+          <div class="fw-700 text-sm mb-1">انتخاب نسخه / پلن:</div>
+          <div class="variant-list">
+            {% for v in active_variants %}
+              {% set vs = variant_stocks.get(v.id) %}
+              <label class="variant-opt">
+                <div class="flex items-center">
+                  <input type="radio" name="pdp_variant" value="{{ v.id }}" data-price="{{ v.effective_price }}" data-old="{{ v.price if v.sale_price is not none and v.sale_price < v.price else '' }}" data-stock="{{ vs if vs is not none else -1 }}" {% if loop.first %}checked{% endif %} onchange="updatePdpPrice()">
+                  <span class="fw-600">{{ v.name }}</span>
+                  {% if vs is not none %}
+                    <span class="badge {{ 'badge-success' if vs > 0 else 'badge-danger' }}" style="margin-right:8px;">{{ 'موجود: ' ~ vs if vs > 0 else 'ناموجود' }}</span>
+                  {% endif %}
+                </div>
+                <strong class="fw-800">{{ v.effective_price | toman }}</strong>
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+      {% else %}
+        <div class="flex items-center gap-2 mt-1">
+          {% if base_stock is not none %}
+            <span class="badge {{ 'badge-success' if base_stock > 0 else 'badge-danger' }}">
+              {{ 'موجود در انبار (' ~ base_stock ~ ' عدد)' if base_stock > 0 else 'ناموجود' }}
+            </span>
+          {% else %}
+            <span class="badge badge-success">موجود — تحویل آنی</span>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      <div style="padding:16px;border-radius:14px;background:var(--bg);border:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div>
+          <div id="pdpOldPrice" class="price-old {% if not (product.discount_percent > 0 and not active_variants) %}hidden{% endif %}">{{ product.price | toman(false) }}</div>
+          <div id="pdpPrice" style="font-size:26px;font-weight:900;color:var(--accent);">
+            {{ (active_variants[0].effective_price if active_variants else product.effective_price) | toman }}
+          </div>
+        </div>
+        {% set initial_oos = (base_stock is not none and base_stock <= 0) or (active_variants and variant_stocks.get(active_variants[0].id) is not none and variant_stocks.get(active_variants[0].id) <= 0) %}
+        <div class="flex gap-1">
+          {% if product.product_type in ('license', 'hybrid') %}
+            <input id="pdpQty" type="number" min="1" max="20" value="1" class="input" style="width:72px;text-align:center;">
+          {% endif %}
+          <button id="pdpAddBtn" type="button" class="btn btn-primary btn-lg" onclick="pdpAddToCart()" {% if initial_oos %}disabled{% endif %}>
+            {{ 'ناموجود' if initial_oos else 'افزودن به سبد خرید' }}
+          </button>
+        </div>
+      </div>
+
+      {% if product.files %}
+        <div class="text-xs muted">
+          شامل {{ product.files | length }} فایل دانلودی (نسخه {{ product.files[0].version }}) — دسترسی بلافاصله پس از تایید واریز.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Description & Reviews -->
+  <div class="grid-2 mt-4">
+    <div class="card card-pad-lg">
+      <h2 style="margin:0 0 14px;font-size:19px;">توضیحات کامل</h2>
+      <div class="prose">{{ product.description | md }}</div>
+      {% if product.tag_list %}
+        <div class="flex gap-1 wrap mt-3">
+          {% for t in product.tag_list %}<a href="/shop?q={{ t }}" class="badge badge-muted">#{{ t }}</a>{% endfor %}
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="card card-pad-lg">
+      <h2 style="margin:0 0 14px;font-size:19px;">دیدگاه کاربران ({{ reviews | length }})</h2>
+      {% if settings.allow_reviews == 'true' %}
+        {% if user %}
+          <form method="post" action="/product/{{ product.slug }}/review" class="flex-col gap-2 mb-3" style="padding-bottom:16px;border-bottom:1px solid var(--border);">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="field">
+              <label>امتیاز شما</label>
+              <select class="select" name="rating">
+                <option value="5">★★★★★ — عالی (۵)</option>
+                <option value="4">★★★★☆ — خوب (۴)</option>
+                <option value="3">★★★☆☆ — متوسط (۳)</option>
+                <option value="2">★★☆☆☆ — ضعیف (۲)</option>
+                <option value="1">★☆☆☆☆ — خیلی ضعیف (۱)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>نظر شما</label>
+              <textarea class="textarea" name="comment" rows="3" required placeholder="تجربه خود را درباره این محصول بنویسید..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-soft">ثبت دیدگاه</button>
+          </form>
+        {% else %}
+          <div class="alert alert-info mb-2">برای ثبت دیدگاه لطفاً <a href="/auth?next=/product/{{ product.slug }}" class="fw-700" style="text-decoration:underline;">وارد حساب کاربری</a> شوید.</div>
+        {% endif %}
+      {% endif %}
+
+      {% if reviews %}
+        <div class="flex-col gap-2">
+          {% for r in reviews %}
+            <div style="padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--border);">
+              <div class="flex justify-between items-center text-sm">
+                <strong>{{ r.user.name }}</strong>
+                <span style="color:#f59e0b;">{{ '★' * r.rating }}{{ '☆' * (5 - r.rating) }}</span>
+              </div>
+              <p class="text-sm text-2 mt-1" style="margin-bottom:4px;">{{ r.comment }}</p>
+              <div class="text-xs muted">{{ r.created_at | jalali(false) }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted text-sm">هنوز دیدگاهی ثبت نشده است. اولین نفر باشید!</p>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if related_products %}
+    <section class="section">
+      <div class="section-head"><h2 class="section-title">محصولات مشابه</h2></div>
+      <div class="product-grid">
+        {% for p in related_products %}{% include "partials/product_card.html" %}{% endfor %}
+      </div>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function updatePdpPrice() {
+  const sel = document.querySelector('input[name="pdp_variant"]:checked');
+  if (!sel) return;
+  const price = parseInt(sel.dataset.price || '0', 10);
+  const old = sel.dataset.old;
+  const stock = parseInt(sel.dataset.stock || '-1', 10);
+  document.getElementById('pdpPrice').textContent = price === 0 ? 'رایگان' : price.toLocaleString('en-US').replace(/,/g, '٬') + ' تومان';
+  const oldEl = document.getElementById('pdpOldPrice');
+  if (old) { oldEl.textContent = parseInt(old, 10).toLocaleString('en-US').replace(/,/g, '٬'); oldEl.classList.remove('hidden'); }
+  else { oldEl.classList.add('hidden'); }
+  const btn = document.getElementById('pdpAddBtn');
+  if (stock === 0) { btn.disabled = true; btn.textContent = 'ناموجود'; }
+  else { btn.disabled = false; btn.textContent = 'افزودن به سبد خرید'; }
+}
+function pdpAddToCart() {
+  const sel = document.querySelector('input[name="pdp_variant"]:checked');
+  const vid = sel ? parseInt(sel.value, 10) : null;
+  const qtyEl = document.getElementById('pdpQty');
+  const qty = qtyEl ? Math.max(1, parseInt(qtyEl.value || '1', 10)) : 1;
+  addToCart({{ product.id }}, vid, qty, true);
+}
+</script>
+{% endblock %}
